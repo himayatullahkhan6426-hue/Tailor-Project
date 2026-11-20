@@ -1,0 +1,459 @@
+
+.garments-page {
+  width: 100%;
+  color: #20243a;
+}
+
+.garments-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.garments-heading h2 {
+  margin: 0 0 7px;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.garments-heading p {
+  margin: 0;
+  color: #85899a;
+  font-size: 13px;
+}
+
+.garment-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #7653d6;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  padding: 12px 17px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.garment-add-btn:hover,
+.garment-save-btn:hover {
+  background: #6341c2;
+}
+
+.garment-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 25px;
+}
+
+.garment-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 19px;
+  background: white;
+  border: 1px solid #eeeef3;
+  border-radius: 12px;
+}
+
+.garment-stat-icon {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.garment-stat-icon.purple {
+  color: #7653d6;
+  background: #f0ebff;
+}
+
+.garment-stat-icon.green {
+  color: #159b70;
+  background: #e5f8f0;
+}
+
+.garment-stat-icon.blue {
+  color: #3685d8;
+  background: #e9f3ff;
+}
+
+.garment-stat-card span {
+  display: block;
+  color: #85899a;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.garment-stat-card h3 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 750;
+}
+
+.garments-toolbar {
+  margin-bottom: 17px;
+}
+
+.garment-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 430px;
+  padding: 0 14px;
+  height: 45px;
+  background: white;
+  border: 1px solid #e8e8ef;
+  border-radius: 9px;
+  color: #9295a5;
+}
+
+.garment-search:focus-within {
+  border-color: #7653d6;
+}
+
+.garment-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #20243a;
+  font-size: 13px;
+}
+
+.garment-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.garment-categories button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid #e9e8ef;
+  border-radius: 8px;
+  background: white;
+  color: #707487;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.garment-categories button span {
+  padding: 2px 6px;
+  background: #f0eff5;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.garment-categories button.active {
+  background: #f1edff;
+  border-color: #d8ccff;
+  color: #7653d6;
+  font-weight: 650;
+}
+
+.garment-categories button.active span {
+  background: #e2d9ff;
+}
+
+.garments-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.garment-card {
+  padding: 17px;
+  background: white;
+  border: 1px solid #eeeef3;
+  border-radius: 12px;
+  transition: box-shadow 0.2s, transform 0.2s;
+  min-width: 0;
+}
+
+.garment-card:hover {
+  box-shadow: 0 5px 18px rgba(30, 25, 60, 0.06);
+  transform: translateY(-2px);
+}
+
+.garment-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.garment-card-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  color: #7653d6;
+  background: #f1edff;
+  border-radius: 10px;
+}
+
+.garment-category-label {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #f5f3fa;
+  color: #777187;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.garment-card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.garment-card p {
+  min-height: 34px;
+  margin: 0 0 17px;
+  color: #85899a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.garment-card-actions {
+  display: flex;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid #f0eff4;
+}
+
+.garment-card-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  padding: 8px 5px;
+  border: 1px solid #e9e8ef;
+  border-radius: 7px;
+  background: white;
+  color: #686b7c;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.garment-card-actions button:hover {
+  background: #f5f2ff;
+  color: #7653d6;
+}
+
+.garment-card-actions button.delete:hover {
+  background: #fff0f0;
+  color: #e34e4e;
+  border-color: #ffd6d6;
+}
+
+.garments-empty {
+  grid-column: 1 / -1;
+  padding: 55px 20px;
+  text-align: center;
+  color: #9295a5;
+  background: white;
+  border: 1px dashed #dedde7;
+  border-radius: 12px;
+}
+
+.garments-empty h3 {
+  margin: 12px 0 6px;
+  color: #34364a;
+  font-size: 16px;
+}
+
+.garments-empty p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.garment-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(20, 22, 38, 0.55);
+}
+
+.garment-modal {
+  width: 100%;
+  max-width: 470px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 23px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.18);
+}
+
+.garment-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 23px;
+}
+
+.garment-modal-header h3 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+
+.garment-modal-header p {
+  margin: 0;
+  color: #85899a;
+  font-size: 12px;
+}
+
+.garment-close-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: #f4f3f7;
+  color: #777;
+  cursor: pointer;
+}
+
+.garment-form-group {
+  margin-bottom: 17px;
+}
+
+.garment-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #3b3d50;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.garment-form-group input,
+.garment-form-group select,
+.garment-form-group textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e6e5ec;
+  border-radius: 8px;
+  outline: none;
+  background: white;
+  color: #303247;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.garment-form-group input:focus,
+.garment-form-group select:focus,
+.garment-form-group textarea:focus {
+  border-color: #7653d6;
+}
+
+.garment-form-group textarea {
+  resize: vertical;
+}
+
+.garment-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.garment-modal-actions button {
+  padding: 11px 17px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.garment-cancel-btn {
+  border: 1px solid #e6e5ec;
+  background: white;
+  color: #686b7c;
+}
+
+.garment-save-btn {
+  border: none;
+  background: #7653d6;
+  color: white;
+}
+
+@media (max-width: 1000px) {
+  .garments-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .garments-heading {
+    align-items: flex-start;
+  }
+
+  .garments-heading h2 {
+    font-size: 21px;
+  }
+
+  .garments-heading p {
+    max-width: 230px;
+    line-height: 1.5;
+  }
+
+  .garment-add-btn {
+    padding: 10px 11px;
+    font-size: 11px;
+  }
+
+  .garment-stats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .garment-stat-card {
+    padding: 13px;
+  }
+
+  .garment-stat-card h3 {
+    font-size: 19px;
+  }
+
+  .garments-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .garment-card {
+    padding: 15px;
+  }
+
+  .garment-categories {
+    gap: 7px;
+  }
+
+  .garment-categories button {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .garment-modal {
+    padding: 19px;
+  }
+}

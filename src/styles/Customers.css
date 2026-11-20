@@ -1,0 +1,392 @@
+
+.customers-page {
+  width: 100%;
+}
+
+.customers-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.customers-heading h1 {
+  margin: 0 0 7px;
+  font-size: 25px;
+  color: #172033;
+}
+
+.customers-heading p {
+  margin: 0;
+  color: #7b8495;
+  font-size: 14px;
+}
+
+.customer-add-btn,
+.customer-save-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 9px;
+  padding: 12px 17px;
+  background: #7653d6;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 23px;
+}
+
+.customer-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: white;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  padding: 17px;
+  grid-column: span 1;
+}
+
+.customer-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 11px;
+  background: #f0ebff;
+  color: #7653d6;
+}
+
+.customer-stat-card span {
+  color: #7b8495;
+  font-size: 12px;
+}
+
+.customer-stat-card h2 {
+  margin: 4px 0 0;
+  font-size: 23px;
+  color: #172033;
+}
+
+.customer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 16px;
+}
+
+.customer-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 430px;
+  padding: 0 13px;
+  height: 45px;
+  background: white;
+  border: 1px solid #e8ebf1;
+  border-radius: 9px;
+  color: #8a93a3;
+}
+
+.customer-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #172033;
+  font-size: 14px;
+}
+
+.customer-search button {
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: #7b8495;
+  cursor: pointer;
+}
+
+.customer-count {
+  color: #7b8495;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.customers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customer-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 17px;
+  background: white;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.customer-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #f0ebff;
+  color: #7653d6;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.customer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-info h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #172033;
+}
+
+.customer-detail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  color: #7b8495;
+  font-size: 12px;
+}
+
+.customer-detail span {
+  overflow-wrap: anywhere;
+}
+
+.customer-orders {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 55px;
+}
+
+.customer-orders strong {
+  font-size: 18px;
+  color: #172033;
+}
+
+.customer-orders span {
+  color: #8a93a3;
+  font-size: 11px;
+}
+
+.customer-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.customer-actions button,
+.customer-close-btn {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid #edf0f5;
+  border-radius: 8px;
+  background: white;
+  color: #697386;
+  cursor: pointer;
+}
+
+.customer-actions button:hover {
+  background: #f5f2ff;
+  color: #7653d6;
+}
+
+.customers-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 55px 20px;
+  background: white;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  color: #8a93a3;
+  text-align: center;
+}
+
+.customers-empty h3 {
+  margin: 13px 0 5px;
+  color: #172033;
+}
+
+.customers-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.customer-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.customer-modal {
+  width: 100%;
+  max-width: 470px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.18);
+}
+
+.customer-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.customer-modal-header h2 {
+  margin: 0 0 6px;
+  color: #172033;
+  font-size: 20px;
+}
+
+.customer-modal-header p {
+  margin: 0;
+  color: #8a93a3;
+  font-size: 13px;
+}
+
+.customer-close-btn {
+  flex-shrink: 0;
+}
+
+.customer-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.customer-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.customer-modal label input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid #e1e5ed;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+}
+
+.customer-modal label input:focus {
+  border-color: #7653d6;
+  box-shadow: 0 0 0 3px rgba(118, 83, 214, 0.1);
+}
+
+.customer-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.customer-cancel-btn {
+  padding: 11px 17px;
+  border: 1px solid #e1e5ed;
+  border-radius: 8px;
+  background: white;
+  color: #475467;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .customers-heading {
+    align-items: flex-start;
+  }
+
+  .customers-heading h1 {
+    font-size: 22px;
+  }
+
+  .customer-add-btn {
+    padding: 11px;
+  }
+
+  .customer-add-btn span {
+    display: none;
+  }
+
+  .customer-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .customer-stat-card {
+    padding: 14px;
+  }
+
+  .customer-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .customer-search {
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  .customer-card {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .customer-info {
+    flex: 1 1 calc(100% - 65px);
+  }
+
+  .customer-orders {
+    margin-left: 58px;
+    align-items: flex-start;
+  }
+
+  .customer-actions {
+    margin-left: auto;
+  }
+
+  .customer-modal {
+    padding: 20px;
+  }
+}
