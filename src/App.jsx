@@ -1,5 +1,8 @@
 
 import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+
+import db from "./database/localDb";
 
 import Customers from "./pages/Customers";
 import Measurements from "./pages/Measurements";
@@ -44,77 +47,544 @@ const navigation = [
   { label: "Reports", icon: ChartNoAxesColumn },
 ];
 
-const statistics = [
-  {
-    label: "Total Customers",
-    value: "125",
-    icon: Users,
-    color: "purple",
-    detail: "Registered customers",
-  },
-  {
-    label: "Active Orders",
-    value: "18",
-    icon: ClipboardList,
-    color: "blue",
-    detail: "Currently in progress",
-  },
-  {
-    label: "Ready Orders",
-    value: "06",
-    icon: PackageCheck,
-    color: "green",
-    detail: "Waiting for delivery",
-  },
-  {
-    label: "Total Unpaid",
-    value: "25,000",
-    icon: Wallet,
-    color: "orange",
-    detail: "Remaining balance · Rs.",
-  },
-];
+const formatCurrency = (amount) =>
+  `Rs. ${Number(amount || 0).toLocaleString("en-PK")}`;
 
-const orders = [
-  {
-    id: "#1001",
-    customer: "Ahmad Khan",
-    garment: "Shalwar Kameez",
-    date: "22 Nov 2026",
-    status: "In Progress",
-    statusColor: "blue",
-  },
-  {
-    id: "#1002",
-    customer: "Bilal Ahmad",
-    garment: "Waistcoat",
-    date: "23 Nov 2026",
-    status: "Ready",
-    statusColor: "green",
-  },
-  {
-    id: "#1003",
-    customer: "Usman Ali",
-    garment: "Formal Suit",
-    date: "24 Nov 2026",
-    status: "Pending",
-    statusColor: "orange",
-  },
-  {
-    id: "#1004",
-    customer: "Hamza Khan",
-    garment: "Kurta",
-    date: "25 Nov 2026",
-    status: "In Progress",
-    statusColor: "blue",
-  },
-];
+const formatDate = (dateValue) => {
+  if (!dateValue) return "Not set";
 
-const deliveries = [
-  { name: "Ahmad Khan", garment: "2 Shalwar Kameez", date: "Today" },
-  { name: "Bilal Ahmad", garment: "1 Waistcoat", date: "Tomorrow" },
-  { name: "Usman Ali", garment: "1 Formal Suit", date: "24 Nov" },
-];
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "Not set";
+
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const getDeliveryLabel = (dateValue) => {
+  if (!dateValue) return "Not set";
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const deliveryDate = new Date(dateValue);
+  deliveryDate.setHours(0, 0, 0, 0);
+
+  const difference = Math.round(
+    (deliveryDate - today) / (1000 * 60 * 60 * 24)
+  );
+
+  if (difference === 0) return "Today";
+  if (difference === 1) return "Tomorrow";
+
+  return formatDate(dateValue);
+};
+
+const getStatusColor = (status) => {
+  const normalized = String(status || "").toLowerCase();
+
+  if (normalized === "ready" || normalized === "delivered") {
+    return "green";
+  }
+
+  if (normalized === "pending") {
+    return "orange";
+  }
+
+  if (normalized === "cancelled") {
+    return "orange";
+  }
+
+  return "blue";
+};
+
+const getGarmentNames = (items = []) => {
+  if (!items.length) return "No garment details";
+
+  const names = items.map((item) => {
+    const name = item.garmentName || "Garment";
+    const quantity = Number(item.quantity) || 1;
+
+    return `${quantity} ${name}`;
+  });
+
+  return names.join(", ");
+};
+
+function Dashboard() {
+  const dashboardData = useLiveQuery(async () => {
+    const [customers, orders, payments, orderItems] =
+      await Promise.all([
+        db.customers.toArray(),
+        db.orders.toArray(),
+        db.payments.toArray(),
+        db.orderItems.toArray(),
+      ]);
+
+    const activeOrders = orders.filter((order) =>
+      ["pending", "in progress"].includes(
+        String(order.status || "").toLowerCase()
+      )
+    );
+
+    const readyOrders = orders.filter(
+      (order) =>
+        String(order.status || "").toLowerCase() === "ready"
+    );
+
+    const totalUnpaid = orders
+      .filter(
+        (order) =>
+          String(order.status || "").toLowerCase() !== "cancelled"
+      )
+      .reduce((total, order) => {
+        const orderPayments = payments.filter(
+          (payment) =>
+            Number(payment.orderId) === Number(order.id)
+        );
+
+        const paid =
+          orderPayments.length > 0
+            ? orderPayments.reduce(
+                (sum, payment) =>
+                  sum + (Number(payment.amount) || 0),
+                0
+              )
+            : Number(order.advance) || 0;
+
+        const unpaid =
+          Number.isFinite(Number(order.unpaidAmount))
+            ? Number(order.unpaidAmount)
+            : Math.max(
+                0,
+                (Number(order.totalAmount) || 0) - paid
+              );
+
+        return total + Math.max(0, unpaid);
+      }, 0);
+
+    const totalCollected = payments.reduce(
+      (total, payment) =>
+        total + (Number(payment.amount) || 0),
+      0
+    );
+
+    const recentOrders = [...orders]
+      .sort(
+        (a, b) =>
+          new Date(b.orderDate || b.createdAt || 0) -
+          new Date(a.orderDate || a.createdAt || 0)
+      )
+      .slice(0, 5)
+      .map((order) => ({
+        ...order,
+        items: orderItems.filter(
+          (item) =>
+            Number(item.orderId) === Number(order.id)
+        ),
+      }));
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const upcomingDeliveries = orders
+      .filter((order) => {
+        const status = String(
+          order.status || ""
+        ).toLowerCase();
+
+        if (
+          ["delivered", "cancelled"].includes(status) ||
+          !order.deliveryDate
+        ) {
+          return false;
+        }
+
+        const deliveryDate = new Date(order.deliveryDate);
+        deliveryDate.setHours(0, 0, 0, 0);
+
+        return deliveryDate >= today;
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.deliveryDate) -
+          new Date(b.deliveryDate)
+      )
+      .slice(0, 5)
+      .map((order) => ({
+        ...order,
+        items: orderItems.filter(
+          (item) =>
+            Number(item.orderId) === Number(order.id)
+        ),
+      }));
+
+    return {
+      stats: {
+        totalCustomers: customers.length,
+        activeOrders: activeOrders.length,
+        readyOrders: readyOrders.length,
+        totalUnpaid,
+        totalCollected,
+        totalOrders: orders.length,
+      },
+      recentOrders,
+      upcomingDeliveries,
+    };
+  }, []);
+
+  const stats = dashboardData?.stats;
+
+  const statistics = [
+    {
+      label: "Total Customers",
+      value: stats?.totalCustomers ?? 0,
+      icon: Users,
+      color: "purple",
+      detail: "Registered customers",
+    },
+    {
+      label: "Active Orders",
+      value: stats?.activeOrders ?? 0,
+      icon: ClipboardList,
+      color: "blue",
+      detail: "Currently in progress",
+    },
+    {
+      label: "Ready Orders",
+      value: stats?.readyOrders ?? 0,
+      icon: PackageCheck,
+      color: "green",
+      detail: "Waiting for delivery",
+    },
+    {
+      label: "Total Unpaid",
+      value: stats ? formatCurrency(stats.totalUnpaid) : "Loading...",
+      icon: Wallet,
+      color: "orange",
+      detail: "Remaining customer balance",
+    },
+  ];
+
+  const recentOrders = dashboardData?.recentOrders || [];
+  const deliveries = dashboardData?.upcomingDeliveries || [];
+
+  return (
+    <>
+      <div className="welcome-section">
+        <div>
+          <h2>Business Overview</h2>
+          <p>
+            Here is what's happening in your tailoring business.
+          </p>
+        </div>
+
+        <div className="date-label">
+          <CalendarDays size={17} />
+          <span>
+            {new Date().toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })}
+          </span>
+        </div>
+      </div>
+
+      {/* Statistics */}
+      <section className="stats-grid">
+        {statistics.map(
+          ({ label, value, icon: Icon, color, detail }) => (
+            <div className="stat-card" key={label}>
+              <div className="stat-top">
+                <div className={`stat-icon ${color}`}>
+                  <Icon size={21} />
+                </div>
+                <MoreHorizontal
+                  size={20}
+                  className="muted-icon"
+                />
+              </div>
+
+              <h3>
+                {dashboardData
+                  ? label === "Total Unpaid"
+                    ? value
+                    : Number(value).toLocaleString("en-PK")
+                  : "—"}
+              </h3>
+
+              <strong>{label}</strong>
+              <span className="stat-detail">{detail}</span>
+            </div>
+          )
+        )}
+      </section>
+
+      {/* Quick Actions */}
+      <section className="section-block">
+        <div className="section-heading">
+          <div>
+            <h2>Quick Actions</h2>
+            <p>Common tasks at your fingertips.</p>
+          </div>
+        </div>
+
+        <div className="quick-actions">
+          <button
+            className="quick-action"
+            onClick={() => window.dispatchEvent(
+              new CustomEvent("tailordesk:navigate", {
+                detail: "Customers",
+              })
+            )}
+          >
+            <span className="quick-icon purple">
+              <UserPlus size={21} />
+            </span>
+            <span>Add Customer</span>
+            <ChevronRight size={17} />
+          </button>
+
+          <button
+            className="quick-action"
+            onClick={() => window.dispatchEvent(
+              new CustomEvent("tailordesk:navigate", {
+                detail: "Orders",
+              })
+            )}
+          >
+            <span className="quick-icon blue">
+              <PlusCircle size={21} />
+            </span>
+            <span>New Order</span>
+            <ChevronRight size={17} />
+          </button>
+
+          <button
+            className="quick-action"
+            onClick={() => window.dispatchEvent(
+              new CustomEvent("tailordesk:navigate", {
+                detail: "Measurements",
+              })
+            )}
+          >
+            <span className="quick-icon green">
+              <Ruler size={21} />
+            </span>
+            <span>Measurements</span>
+            <ChevronRight size={17} />
+          </button>
+
+          <button
+            className="quick-action"
+            onClick={() => window.dispatchEvent(
+              new CustomEvent("tailordesk:navigate", {
+                detail: "Payments",
+              })
+            )}
+          >
+            <span className="quick-icon orange">
+              <Receipt size={21} />
+            </span>
+            <span>Record Payment</span>
+            <ChevronRight size={17} />
+          </button>
+        </div>
+      </section>
+
+      {/* Orders and Deliveries */}
+      <div className="dashboard-columns">
+        <section className="content-card orders-card">
+          <div className="card-heading">
+            <div>
+              <h2>Recent Orders</h2>
+              <p>Latest tailoring orders</p>
+            </div>
+
+            <button
+              className="view-all"
+              onClick={() => window.dispatchEvent(
+                new CustomEvent("tailordesk:navigate", {
+                  detail: "Orders",
+                })
+              )}
+            >
+              View All <ChevronRight size={16} />
+            </button>
+          </div>
+
+          <div className="orders-table-wrapper">
+            <table className="orders-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Garment</th>
+                  <th>Delivery</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {dashboardData && recentOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state">
+                      No orders yet. Create your first order.
+                    </td>
+                  </tr>
+                ) : !dashboardData ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state">
+                      Loading orders...
+                    </td>
+                  </tr>
+                ) : (
+                  recentOrders.map((order) => (
+                    <tr key={order.id}>
+                      <td className="order-id">
+                        #{order.id}
+                      </td>
+                      <td className="customer-name">
+                        {order.customerName || order.customer || "Customer"}
+                      </td>
+                      <td>{getGarmentNames(order.items)}</td>
+                      <td>{formatDate(order.deliveryDate)}</td>
+                      <td>
+                        <span
+                          className={`status-badge ${getStatusColor(
+                            order.status
+                          )}`}
+                        >
+                          {order.status || "Pending"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mobile-orders">
+            {!dashboardData ? (
+              <div className="mobile-order">
+                Loading orders...
+              </div>
+            ) : recentOrders.length === 0 ? (
+              <div className="mobile-order">
+                No orders yet.
+              </div>
+            ) : (
+              recentOrders.map((order) => (
+                <div className="mobile-order" key={order.id}>
+                  <div className="mobile-order-top">
+                    <strong>
+                      {order.customerName || order.customer || "Customer"}
+                    </strong>
+
+                    <span
+                      className={`status-badge ${getStatusColor(
+                        order.status
+                      )}`}
+                    >
+                      {order.status || "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="mobile-order-bottom">
+                    <span>
+                      #{order.id} · {getGarmentNames(order.items)}
+                    </span>
+                    <span>{formatDate(order.deliveryDate)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="content-card deliveries-card">
+          <div className="card-heading">
+            <div>
+              <h2>Upcoming Deliveries</h2>
+              <p>Orders to be delivered</p>
+            </div>
+
+            <CalendarDays size={19} className="muted-icon" />
+          </div>
+
+          <div className="delivery-list">
+            {!dashboardData ? (
+              <div className="delivery-item">
+                Loading deliveries...
+              </div>
+            ) : deliveries.length === 0 ? (
+              <div className="delivery-item">
+                <div className="delivery-info">
+                  <strong>No upcoming deliveries</strong>
+                  <span>Your schedule is clear.</span>
+                </div>
+              </div>
+            ) : (
+              deliveries.map((delivery) => (
+                <div
+                  className="delivery-item"
+                  key={delivery.id}
+                >
+                  <div className="delivery-date-icon">
+                    <Clock size={19} />
+                  </div>
+
+                  <div className="delivery-info">
+                    <strong>
+                      {delivery.customerName ||
+                        delivery.customer ||
+                        "Customer"}
+                    </strong>
+
+                    <span>
+                      {getGarmentNames(delivery.items)}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`delivery-day ${
+                      getDeliveryLabel(delivery.deliveryDate) === "Today"
+                        ? "today"
+                        : ""
+                    }`}
+                  >
+                    {getDeliveryLabel(delivery.deliveryDate)}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <button
+            className="delivery-footer"
+            onClick={() => window.dispatchEvent(
+              new CustomEvent("tailordesk:navigate", {
+                detail: "Orders",
+              })
+            )}
+          >
+            View delivery schedule <ChevronRight size={16} />
+          </button>
+        </section>
+      </div>
+
+      <footer className="dashboard-footer">
+        <span>Tailor Desk © {new Date().getFullYear()}</span>
+        <span>Offline-first tailoring management</span>
+      </footer>
+    </>
+  );
+}
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -124,6 +594,25 @@ function App() {
     setActivePage(label);
     setMobileMenuOpen(false);
   }
+
+  // Allow dashboard quick actions to navigate to other pages
+  useState(() => {
+    const handleDashboardNavigation = (event) => {
+      handleNavigation(event.detail);
+    };
+
+    window.addEventListener(
+      "tailordesk:navigate",
+      handleDashboardNavigation
+    );
+
+    return () => {
+      window.removeEventListener(
+        "tailordesk:navigate",
+        handleDashboardNavigation
+      );
+    };
+  });
 
   function renderActivePage() {
     switch (activePage) {
@@ -150,220 +639,7 @@ function App() {
 
       default:
         return (
-          <>
-            <div className="welcome-section">
-              <div>
-                <h2>Business Overview</h2>
-                <p>
-                  Here is what's happening in your tailoring business.
-                </p>
-              </div>
-
-              <div className="date-label">
-                <CalendarDays size={17} />
-                <span>November 21, 2026</span>
-              </div>
-            </div>
-
-            {/* Statistics */}
-            <section className="stats-grid">
-              {statistics.map(
-                ({ label, value, icon: Icon, color, detail }) => (
-                  <div className="stat-card" key={label}>
-                    <div className="stat-top">
-                      <div className={`stat-icon ${color}`}>
-                        <Icon size={21} />
-                      </div>
-                      <MoreHorizontal
-                        size={20}
-                        className="muted-icon"
-                      />
-                    </div>
-
-                    <h3>{value}</h3>
-                    <strong>{label}</strong>
-                    <span className="stat-detail">{detail}</span>
-                  </div>
-                )
-              )}
-            </section>
-
-            {/* Quick Actions */}
-            <section className="section-block">
-              <div className="section-heading">
-                <div>
-                  <h2>Quick Actions</h2>
-                  <p>Common tasks at your fingertips.</p>
-                </div>
-              </div>
-
-              <div className="quick-actions">
-                <button
-                  className="quick-action"
-                  onClick={() => handleNavigation("Customers")}
-                >
-                  <span className="quick-icon purple">
-                    <UserPlus size={21} />
-                  </span>
-                  <span>Add Customer</span>
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => handleNavigation("Orders")}
-                >
-                  <span className="quick-icon blue">
-                    <PlusCircle size={21} />
-                  </span>
-                  <span>New Order</span>
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => handleNavigation("Measurements")}
-                >
-                  <span className="quick-icon green">
-                    <Ruler size={21} />
-                  </span>
-                  <span>Measurements</span>
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => handleNavigation("Payments")}
-                >
-                  <span className="quick-icon orange">
-                    <Receipt size={21} />
-                  </span>
-                  <span>Record Payment</span>
-                  <ChevronRight size={17} />
-                </button>
-              </div>
-            </section>
-
-            {/* Orders and Deliveries */}
-            <div className="dashboard-columns">
-              <section className="content-card orders-card">
-                <div className="card-heading">
-                  <div>
-                    <h2>Recent Orders</h2>
-                    <p>Latest tailoring orders</p>
-                  </div>
-
-                  <button
-                    className="view-all"
-                    onClick={() => handleNavigation("Orders")}
-                  >
-                    View All <ChevronRight size={16} />
-                  </button>
-                </div>
-
-                <div className="orders-table-wrapper">
-                  <table className="orders-table">
-                    <thead>
-                      <tr>
-                        <th>Order</th>
-                        <th>Customer</th>
-                        <th>Garment</th>
-                        <th>Delivery</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {orders.map((order) => (
-                        <tr key={order.id}>
-                          <td className="order-id">{order.id}</td>
-                          <td className="customer-name">
-                            {order.customer}
-                          </td>
-                          <td>{order.garment}</td>
-                          <td>{order.date}</td>
-                          <td>
-                            <span
-                              className={`status-badge ${order.statusColor}`}
-                            >
-                              {order.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="mobile-orders">
-                  {orders.map((order) => (
-                    <div className="mobile-order" key={order.id}>
-                      <div className="mobile-order-top">
-                        <strong>{order.customer}</strong>
-                        <span
-                          className={`status-badge ${order.statusColor}`}
-                        >
-                          {order.status}
-                        </span>
-                      </div>
-
-                      <div className="mobile-order-bottom">
-                        <span>
-                          {order.id} · {order.garment}
-                        </span>
-                        <span>{order.date}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="content-card deliveries-card">
-                <div className="card-heading">
-                  <div>
-                    <h2>Upcoming Deliveries</h2>
-                    <p>Orders to be delivered</p>
-                  </div>
-                  <CalendarDays size={19} className="muted-icon" />
-                </div>
-
-                <div className="delivery-list">
-                  {deliveries.map((delivery, index) => (
-                    <div className="delivery-item" key={delivery.name}>
-                      <div className="delivery-date-icon">
-                        <Clock size={19} />
-                      </div>
-
-                      <div className="delivery-info">
-                        <strong>{delivery.name}</strong>
-                        <span>{delivery.garment}</span>
-                      </div>
-
-                      <span
-                        className={`delivery-day ${
-                          index === 0 ? "today" : ""
-                        }`}
-                      >
-                        {delivery.date}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  className="delivery-footer"
-                  onClick={() => handleNavigation("Orders")}
-                >
-                  View delivery schedule <ChevronRight size={16} />
-                </button>
-              </section>
-            </div>
-
-            <footer className="dashboard-footer">
-              <span>Tailor Desk © 2026</span>
-              <span>Offline-first tailoring management</span>
-            </footer>
-          </>
+          <Dashboard />
         );
     }
   }

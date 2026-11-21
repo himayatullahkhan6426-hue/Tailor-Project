@@ -1,5 +1,6 @@
 
 import { useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import {
   Plus,
   Search,
@@ -10,35 +11,21 @@ import {
   Scissors,
   CheckCircle2,
 } from "lucide-react";
-import "../styles/Garments.css";
 
-const initialGarments = [
-  { id: 1, name: "Shalwar Kameez", category: "Traditional", description: "Traditional men's outfit" },
-  { id: 2, name: "Kurta", category: "Traditional", description: "Traditional men's kurta" },
-  { id: 3, name: "Waistcoat", category: "Traditional", description: "Men's waistcoat" },
-  { id: 4, name: "Sherwani", category: "Traditional", description: "Formal traditional outfit" },
-  { id: 5, name: "Prince Coat", category: "Traditional", description: "Traditional formal coat" },
-  { id: 6, name: "Formal Shirt", category: "Formal", description: "Men's formal shirt" },
-  { id: 7, name: "Formal Pant", category: "Formal", description: "Men's formal trousers" },
-  { id: 8, name: "Formal Suit", category: "Formal", description: "Men's formal suit" },
-  { id: 9, name: "Blazer", category: "Formal", description: "Men's blazer" },
-  { id: 10, name: "Tuxedo", category: "Formal", description: "Men's tuxedo" },
-  { id: 11, name: "Casual Shirt", category: "Casual", description: "Everyday casual shirt" },
-  { id: 12, name: "Casual Pant", category: "Casual", description: "Everyday casual trousers" },
-  { id: 13, name: "Jeans", category: "Casual", description: "Men's jeans" },
-  { id: 14, name: "Polo Shirt", category: "Casual", description: "Men's polo shirt" },
-  { id: 15, name: "Jacket", category: "Outerwear", description: "Men's jacket" },
-  { id: 16, name: "Overcoat", category: "Outerwear", description: "Men's overcoat" },
-];
+import { getGarments, addGarment, updateGarment, deactivateGarment } from "../services/garmentService";
+import "../styles/Garments.css";
 
 const categories = ["All", "Traditional", "Formal", "Casual", "Outerwear"];
 
 function Garments() {
-  const [garments, setGarments] = useState(initialGarments);
+  const garments = useLiveQuery(() => getGarments(), [], []);
+
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+
   const [form, setForm] = useState({
     name: "",
     category: "Traditional",
@@ -46,13 +33,18 @@ function Garments() {
   });
 
   const filteredGarments = useMemo(() => {
-    return garments.filter((garment) => {
+    const list = garments || [];
+
+    return list.filter((garment) => {
       const matchesCategory =
-        activeCategory === "All" || garment.category === activeCategory;
+        activeCategory === "All" ||
+        garment.category === activeCategory;
+
+      const searchTerm = search.toLowerCase().trim();
 
       const matchesSearch =
-        garment.name.toLowerCase().includes(search.toLowerCase()) ||
-        garment.category.toLowerCase().includes(search.toLowerCase());
+        garment.name?.toLowerCase().includes(searchTerm) ||
+        garment.category?.toLowerCase().includes(searchTerm);
 
       return matchesCategory && matchesSearch;
     });
@@ -70,24 +62,26 @@ function Garments() {
 
   const openEditModal = (garment) => {
     setEditingId(garment.id);
+
     setForm({
-      name: garment.name,
-      category: garment.category,
-      description: garment.description,
+      name: garment.name || "",
+      category: garment.category || "Traditional",
+      description: garment.description || "",
     });
+
     setShowModal(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const name = form.name.trim();
 
-    if (!name) return;
+    if (!name || saving) return;
 
-    const duplicate = garments.some(
+    const duplicate = (garments || []).some(
       (garment) =>
-        garment.name.toLowerCase() === name.toLowerCase() &&
+        garment.name?.trim().toLowerCase() === name.toLowerCase() &&
         garment.id !== editingId
     );
 
@@ -96,49 +90,65 @@ function Garments() {
       return;
     }
 
-    if (editingId !== null) {
-      setGarments((previous) =>
-        previous.map((garment) =>
-          garment.id === editingId
-            ? { ...garment, ...form, name }
-            : garment
-        )
-      );
-    } else {
-      setGarments((previous) => [
-        ...previous,
-        {
-          id: Date.now(),
-          ...form,
-          name,
-        },
-      ]);
-    }
+    try {
+      setSaving(true);
 
-    setShowModal(false);
+      const garmentData = {
+        name,
+        category: form.category,
+        description: form.description.trim(),
+      };
+
+      if (editingId !== null) {
+        await updateGarment(editingId, garmentData);
+      } else {
+        await addGarment(garmentData);
+      }
+
+      setShowModal(false);
+      setEditingId(null);
+    } catch (error) {
+      console.error("Garment save error:", error);
+      alert("Unable to save garment. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const deleteGarment = (id) => {
-    const garment = garments.find((item) => item.id === id);
+  const deleteGarment = async (id) => {
+    const garment = (garments || []).find(
+      (item) => item.id === id
+    );
 
     if (!garment) return;
 
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${garment.name}?`
+      `Are you sure you want to remove ${garment.name} from available garments? Historical records will be preserved.`
     );
 
-    if (confirmed) {
-      setGarments((previous) =>
-        previous.filter((item) => item.id !== id)
-      );
+    if (!confirmed) return;
+
+    try {
+      await deactivateGarment(id);
+    } catch (error) {
+      console.error("Garment deactivation error:", error);
+      alert("Unable to remove this garment. Please try again.");
     }
   };
 
   const getCategoryCount = (category) => {
-    if (category === "All") return garments.length;
+    const list = garments || [];
 
-    return garments.filter((item) => item.category === category).length;
+    if (category === "All") return list.length;
+
+    return list.filter(
+      (item) => item.category === category
+    ).length;
   };
+
+  const availableCategories = new Set(
+    (garments || []).map((item) => item.category)
+  );
 
   return (
     <div className="garments-page">
@@ -161,7 +171,7 @@ function Garments() {
           </div>
           <div>
             <span>Total Garments</span>
-            <h3>{garments.length}</h3>
+            <h3>{garments?.length || 0}</h3>
           </div>
         </div>
 
@@ -171,7 +181,7 @@ function Garments() {
           </div>
           <div>
             <span>Categories</span>
-            <h3>{categories.length - 1}</h3>
+            <h3>{availableCategories.size}</h3>
           </div>
         </div>
 
@@ -181,7 +191,7 @@ function Garments() {
           </div>
           <div>
             <span>Available Garments</span>
-            <h3>{garments.length}</h3>
+            <h3>{garments?.length || 0}</h3>
           </div>
         </div>
       </div>
@@ -256,7 +266,7 @@ function Garments() {
       {showModal && (
         <div
           className="garment-modal-overlay"
-          onClick={() => setShowModal(false)}
+          onClick={() => !saving && setShowModal(false)}
         >
           <div
             className="garment-modal"
@@ -264,13 +274,17 @@ function Garments() {
           >
             <div className="garment-modal-header">
               <div>
-                <h3>{editingId !== null ? "Edit Garment" : "Add Garment"}</h3>
+                <h3>
+                  {editingId !== null ? "Edit Garment" : "Add Garment"}
+                </h3>
                 <p>Enter the garment details below.</p>
               </div>
 
               <button
+                type="button"
                 className="garment-close-btn"
                 onClick={() => setShowModal(false)}
+                disabled={saving}
               >
                 <X size={21} />
               </button>
@@ -323,12 +337,21 @@ function Garments() {
                   type="button"
                   className="garment-cancel-btn"
                   onClick={() => setShowModal(false)}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
 
-                <button type="submit" className="garment-save-btn">
-                  {editingId !== null ? "Save Changes" : "Add Garment"}
+                <button
+                  type="submit"
+                  className="garment-save-btn"
+                  disabled={saving}
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingId !== null
+                    ? "Save Changes"
+                    : "Add Garment"}
                 </button>
               </div>
             </form>
