@@ -1,4 +1,5 @@
 import db from "../database/localDb";
+import { ensureDefaultTemplates } from "./measurementTemplateService";
 
 // Get all active garments
 export const getGarments = async () => {
@@ -22,7 +23,12 @@ export const addGarment = async (garmentData) => {
     createdAt: new Date().toISOString(),
   };
 
-  return await db.garmentTypes.add(garment);
+  const id = await db.garmentTypes.add(garment);
+
+  // Make sure a new garment immediately has measurement fields.
+  await ensureDefaultTemplates([{ id, name: garment.name }]);
+
+  return id;
 };
 
 // Update garment

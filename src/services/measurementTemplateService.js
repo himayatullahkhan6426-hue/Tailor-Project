@@ -214,6 +214,40 @@ export const getDefaultTemplate = (garmentName) => {
   ];
 };
 
+// Seed a measurement template for every garment that does not have one yet.
+export const ensureDefaultTemplates = async (garments = []) => {
+  const existing = await db.measurementTemplates.toArray();
+
+  const existingGarmentIds = new Set(
+    existing.map((template) => Number(template.garmentTypeId))
+  );
+
+  const missing = garments.filter(
+    (garment) => !existingGarmentIds.has(Number(garment.id))
+  );
+
+  if (missing.length === 0) return [];
+
+  const now = new Date().toISOString();
+
+  const records = missing.map((garment) => ({
+    garmentTypeId: garment.id,
+    name: `${garment.name} Template`,
+    fields: getDefaultTemplate(garment.name),
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  await db.measurementTemplates.bulkAdd(records);
+
+  return records;
+};
+
+// Get all templates
+export const getTemplates = async () => {
+  return await db.measurementTemplates.toArray();
+};
+
 // Get saved template
 export const getMeasurementTemplate = async (garmentTypeId) => {
   const savedTemplate = await db.measurementTemplates

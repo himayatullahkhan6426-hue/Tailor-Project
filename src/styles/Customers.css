@@ -390,3 +390,39 @@
     padding: 20px;
   }
 }
+
+
+.customer-card-clickable {
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.customer-card-clickable:hover {
+  border-color: #7653d6;
+  box-shadow: 0 5px 18px rgba(118, 83, 214, 0.08);
+}
+
+.customer-profile-counts {
+  margin-top: 8px;
+  color: #89869a;
+  font-size: 11px;
+}
+
+.customer-open-icon {
+  flex-shrink: 0;
+  color: #aaa6b8;
+}
+
+@media (max-width: 600px) {
+  .customer-card-clickable {
+    position: relative;
+    padding-right: 35px;
+  }
+
+  .customer-open-icon {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}

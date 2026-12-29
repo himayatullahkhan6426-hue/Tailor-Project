@@ -1,26 +1,22 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import db from "./database/localDb";
 
 import Customers from "./pages/Customers";
+import Orders from "./pages/Orders";
 import Measurements from "./pages/Measurements";
 import Garments from "./pages/Garments";
-import Orders from "./pages/Orders";
 import Payments from "./pages/Payments";
-import Reports from "./pages/Reports";
 import SettingsPage from "./pages/Settings";
 
 import {
   Scissors,
   LayoutDashboard,
   Users,
-  Ruler,
-  Shirt,
   ClipboardList,
   Wallet,
-  ChartNoAxesColumn,
   Settings as SettingsIcon,
   Search,
   Bell,
@@ -28,23 +24,23 @@ import {
   X,
   UserPlus,
   PlusCircle,
-  Receipt,
   PackageCheck,
   CalendarDays,
   MoreHorizontal,
   WifiOff,
   Clock,
   ChevronRight,
+  TrendingUp,
+  ShoppingBag,
+  CheckCircle,
+  AlertCircle,
 } from "lucide-react";
 
+// Navigation
 const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Customers", icon: Users },
-  { label: "Measurements", icon: Ruler },
-  { label: "Garments", icon: Shirt },
   { label: "Orders", icon: ClipboardList },
-  { label: "Payments", icon: Wallet },
-  { label: "Reports", icon: ChartNoAxesColumn },
 ];
 
 const formatCurrency = (amount) =>
@@ -62,6 +58,45 @@ const formatDate = (dateValue) => {
     month: "short",
     year: "numeric",
   });
+};
+
+const getToday = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+
+  return new Date(date.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+
+const getWeekStart = () => {
+  const today = new Date(`${getToday()}T00:00:00`);
+  const day = today.getDay();
+  const difference = day === 0 ? 6 : day - 1;
+
+  today.setDate(today.getDate() - difference);
+
+  const offset = today.getTimezoneOffset();
+
+  return new Date(today.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+
+const isWithinPeriod = (date, period) => {
+  if (!date) return false;
+
+  const value = String(date).slice(0, 10);
+  const today = getToday();
+
+  if (period === "all") return true;
+  if (period === "today") return value === today;
+
+  if (period === "week") {
+    return value >= getWeekStart() && value <= today;
+  }
+
+  return value.slice(0, 7) === today.slice(0, 7);
 };
 
 const getDeliveryLabel = (dateValue) => {
@@ -90,11 +125,7 @@ const getStatusColor = (status) => {
     return "green";
   }
 
-  if (normalized === "pending") {
-    return "orange";
-  }
-
-  if (normalized === "cancelled") {
+  if (normalized === "pending" || normalized === "cancelled") {
     return "orange";
   }
 
@@ -104,17 +135,46 @@ const getStatusColor = (status) => {
 const getGarmentNames = (items = []) => {
   if (!items.length) return "No garment details";
 
-  const names = items.map((item) => {
+  return items.map((item) => {
     const name = item.garmentName || "Garment";
     const quantity = Number(item.quantity) || 1;
 
     return `${quantity} ${name}`;
-  });
-
-  return names.join(", ");
+  }).join(", ");
 };
 
+const statusConfig = [
+  {
+    label: "Delivered",
+    color: "delivered",
+    icon: CheckCircle,
+  },
+  {
+    label: "In Progress",
+    color: "progress",
+    icon: Clock,
+  },
+  {
+    label: "Pending",
+    color: "pending",
+    icon: AlertCircle,
+  },
+  {
+    label: "Ready",
+    color: "ready",
+    icon: CheckCircle,
+  },
+  {
+    label: "Cancelled",
+    color: "pending",
+    icon: AlertCircle,
+  },
+];
+
+// Dashboard
 function Dashboard() {
+  const [period, setPeriod] = useState("month");
+
   const dashboardData = useLiveQuery(async () => {
     const [customers, orders, payments, orderItems] =
       await Promise.all([
@@ -135,40 +195,49 @@ function Dashboard() {
         String(order.status || "").toLowerCase() === "ready"
     );
 
+    const paymentsByOrder = new Map();
+
+    payments.forEach((payment) => {
+      if (!payment.orderId) return;
+
+      const orderId = Number(payment.orderId);
+
+      paymentsByOrder.set(
+        orderId,
+        (paymentsByOrder.get(orderId) || 0) +
+          Number(payment.amount || 0)
+      );
+    });
+
     const totalUnpaid = orders
       .filter(
         (order) =>
           String(order.status || "").toLowerCase() !== "cancelled"
       )
       .reduce((total, order) => {
-        const orderPayments = payments.filter(
-          (payment) =>
-            Number(payment.orderId) === Number(order.id)
+        const orderId = Number(order.id);
+
+        const hasPaymentRecords = payments.some(
+          (payment) => Number(payment.orderId) === orderId
         );
 
-        const paid =
-          orderPayments.length > 0
-            ? orderPayments.reduce(
-                (sum, payment) =>
-                  sum + (Number(payment.amount) || 0),
-                0
-              )
-            : Number(order.advance) || 0;
+        const paid = hasPaymentRecords
+          ? paymentsByOrder.get(orderId) || 0
+          : Number(order.advance) || 0;
 
-        const unpaid =
-          Number.isFinite(Number(order.unpaidAmount))
-            ? Number(order.unpaidAmount)
-            : Math.max(
-                0,
-                (Number(order.totalAmount) || 0) - paid
-              );
+        const unpaid = Number.isFinite(Number(order.unpaidAmount))
+          ? Number(order.unpaidAmount)
+          : Math.max(
+              0,
+              Number(order.totalAmount || 0) - paid
+            );
 
         return total + Math.max(0, unpaid);
       }, 0);
 
     const totalCollected = payments.reduce(
       (total, payment) =>
-        total + (Number(payment.amount) || 0),
+        total + Number(payment.amount || 0),
       0
     );
 
@@ -182,8 +251,7 @@ function Dashboard() {
       .map((order) => ({
         ...order,
         items: orderItems.filter(
-          (item) =>
-            Number(item.orderId) === Number(order.id)
+          (item) => Number(item.orderId) === Number(order.id)
         ),
       }));
 
@@ -192,9 +260,7 @@ function Dashboard() {
 
     const upcomingDeliveries = orders
       .filter((order) => {
-        const status = String(
-          order.status || ""
-        ).toLowerCase();
+        const status = String(order.status || "").toLowerCase();
 
         if (
           ["delivered", "cancelled"].includes(status) ||
@@ -210,19 +276,21 @@ function Dashboard() {
       })
       .sort(
         (a, b) =>
-          new Date(a.deliveryDate) -
-          new Date(b.deliveryDate)
+          new Date(a.deliveryDate) - new Date(b.deliveryDate)
       )
       .slice(0, 5)
       .map((order) => ({
         ...order,
         items: orderItems.filter(
-          (item) =>
-            Number(item.orderId) === Number(order.id)
+          (item) => Number(item.orderId) === Number(order.id)
         ),
       }));
 
     return {
+      customers,
+      orders,
+      payments,
+      orderItems,
       stats: {
         totalCustomers: customers.length,
         activeOrders: activeOrders.length,
@@ -236,7 +304,130 @@ function Dashboard() {
     };
   }, []);
 
+  // Reports calculations
+  const report = useMemo(() => {
+    const orders = dashboardData?.orders || [];
+    const payments = dashboardData?.payments || [];
+    const orderItems = dashboardData?.orderItems || [];
+
+    const selectedOrders = orders.filter((order) =>
+      isWithinPeriod(order.orderDate || order.createdAt, period)
+    );
+
+    const selectedOrderIds = new Set(
+      selectedOrders.map((order) => Number(order.id))
+    );
+
+    const selectedPayments = payments.filter((payment) =>
+      isWithinPeriod(
+        payment.paymentDate || payment.date,
+        period
+      )
+    );
+
+    const collected = selectedPayments.reduce(
+      (sum, payment) =>
+        sum + Number(payment.amount || 0),
+      0
+    );
+
+    const customerIds = new Set(
+      selectedOrders.map((order) => Number(order.customerId))
+    );
+
+    const paymentsByOrder = new Map();
+
+    payments.forEach((payment) => {
+      if (!payment.orderId) return;
+
+      const orderId = Number(payment.orderId);
+
+      paymentsByOrder.set(
+        orderId,
+        (paymentsByOrder.get(orderId) || 0) +
+          Number(payment.amount || 0)
+      );
+    });
+
+    const ordersWithPayments = new Set(
+      payments
+        .filter((payment) => payment.orderId)
+        .map((payment) => Number(payment.orderId))
+    );
+
+    const totalUnpaid = orders
+      .filter(
+        (order) =>
+          String(order.status || "").toLowerCase() !== "cancelled"
+      )
+      .reduce((sum, order) => {
+        const orderId = Number(order.id);
+        const total = Number(order.totalAmount || 0);
+
+        const paid = ordersWithPayments.has(orderId)
+          ? paymentsByOrder.get(orderId) || 0
+          : Number(order.advance || 0);
+
+        return sum + Math.max(0, total - paid);
+      }, 0);
+
+    const statuses = statusConfig.map((status) => ({
+      ...status,
+      count: selectedOrders.filter(
+        (order) =>
+          String(order.status || "Pending").toLowerCase() ===
+          status.label.toLowerCase()
+      ).length,
+    }));
+
+    const statusTotal = statuses.reduce(
+      (sum, status) => sum + status.count,
+      0
+    );
+
+    const garmentMap = new Map();
+
+    orderItems
+      .filter((item) =>
+        selectedOrderIds.has(Number(item.orderId))
+      )
+      .forEach((item) => {
+        const name =
+          item.garmentName || item.garment || "Unknown Garment";
+
+        const quantity = Number(item.quantity || 1);
+        const price = Number(item.price || 0);
+
+        const existing = garmentMap.get(name) || {
+          garment: name,
+          quantity: 0,
+          revenue: 0,
+        };
+
+        existing.quantity += quantity;
+        existing.revenue += price * quantity;
+
+        garmentMap.set(name, existing);
+      });
+
+    const popularGarments = Array.from(garmentMap.values()).sort(
+      (a, b) => b.quantity - a.quantity
+    );
+
+    return {
+      totalOrders: selectedOrders.length,
+      collected,
+      customerCount: customerIds.size,
+      totalUnpaid,
+      statuses,
+      statusTotal,
+      popularGarments,
+    };
+  }, [dashboardData, period]);
+
   const stats = dashboardData?.stats;
+  const recentOrders = dashboardData?.recentOrders || [];
+  const deliveries = dashboardData?.upcomingDeliveries || [];
 
   const statistics = [
     {
@@ -269,9 +460,6 @@ function Dashboard() {
     },
   ];
 
-  const recentOrders = dashboardData?.recentOrders || [];
-  const deliveries = dashboardData?.upcomingDeliveries || [];
-
   return (
     <>
       <div className="welcome-section">
@@ -294,7 +482,7 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* Statistics */}
+      {/* Dashboard Statistics */}
       <section className="stats-grid">
         {statistics.map(
           ({ label, value, icon: Icon, color, detail }) => (
@@ -303,10 +491,7 @@ function Dashboard() {
                 <div className={`stat-icon ${color}`}>
                   <Icon size={21} />
                 </div>
-                <MoreHorizontal
-                  size={20}
-                  className="muted-icon"
-                />
+                <MoreHorizontal size={20} className="muted-icon" />
               </div>
 
               <h3>
@@ -336,11 +521,16 @@ function Dashboard() {
         <div className="quick-actions">
           <button
             className="quick-action"
-            onClick={() => window.dispatchEvent(
-              new CustomEvent("tailordesk:navigate", {
-                detail: "Customers",
-              })
-            )}
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("tailordesk:navigate", {
+                  detail: {
+                    page: "Customers",
+                    intent: { action: "add-customer", key: Date.now() },
+                  },
+                })
+              )
+            }
           >
             <span className="quick-icon purple">
               <UserPlus size={21} />
@@ -351,11 +541,13 @@ function Dashboard() {
 
           <button
             className="quick-action"
-            onClick={() => window.dispatchEvent(
-              new CustomEvent("tailordesk:navigate", {
-                detail: "Orders",
-              })
-            )}
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("tailordesk:navigate", {
+                  detail: "Orders",
+                })
+              )
+            }
           >
             <span className="quick-icon blue">
               <PlusCircle size={21} />
@@ -363,40 +555,10 @@ function Dashboard() {
             <span>New Order</span>
             <ChevronRight size={17} />
           </button>
-
-          <button
-            className="quick-action"
-            onClick={() => window.dispatchEvent(
-              new CustomEvent("tailordesk:navigate", {
-                detail: "Measurements",
-              })
-            )}
-          >
-            <span className="quick-icon green">
-              <Ruler size={21} />
-            </span>
-            <span>Measurements</span>
-            <ChevronRight size={17} />
-          </button>
-
-          <button
-            className="quick-action"
-            onClick={() => window.dispatchEvent(
-              new CustomEvent("tailordesk:navigate", {
-                detail: "Payments",
-              })
-            )}
-          >
-            <span className="quick-icon orange">
-              <Receipt size={21} />
-            </span>
-            <span>Record Payment</span>
-            <ChevronRight size={17} />
-          </button>
         </div>
       </section>
 
-      {/* Orders and Deliveries */}
+      {/* Recent Orders and Upcoming Deliveries */}
       <div className="dashboard-columns">
         <section className="content-card orders-card">
           <div className="card-heading">
@@ -407,11 +569,13 @@ function Dashboard() {
 
             <button
               className="view-all"
-              onClick={() => window.dispatchEvent(
-                new CustomEvent("tailordesk:navigate", {
-                  detail: "Orders",
-                })
-              )}
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("tailordesk:navigate", {
+                    detail: "Orders",
+                  })
+                )
+              }
             >
               View All <ChevronRight size={16} />
             </button>
@@ -430,26 +594,26 @@ function Dashboard() {
               </thead>
 
               <tbody>
-                {dashboardData && recentOrders.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="empty-state">
-                      No orders yet. Create your first order.
-                    </td>
-                  </tr>
-                ) : !dashboardData ? (
+                {!dashboardData ? (
                   <tr>
                     <td colSpan="5" className="empty-state">
                       Loading orders...
                     </td>
                   </tr>
+                ) : recentOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state">
+                      No orders yet. Create your first order.
+                    </td>
+                  </tr>
                 ) : (
                   recentOrders.map((order) => (
                     <tr key={order.id}>
-                      <td className="order-id">
-                        #{order.id}
-                      </td>
+                      <td className="order-id">#{order.id}</td>
                       <td className="customer-name">
-                        {order.customerName || order.customer || "Customer"}
+                        {order.customerName ||
+                          order.customer ||
+                          "Customer"}
                       </td>
                       <td>{getGarmentNames(order.items)}</td>
                       <td>{formatDate(order.deliveryDate)}</td>
@@ -471,19 +635,17 @@ function Dashboard() {
 
           <div className="mobile-orders">
             {!dashboardData ? (
-              <div className="mobile-order">
-                Loading orders...
-              </div>
+              <div className="mobile-order">Loading orders...</div>
             ) : recentOrders.length === 0 ? (
-              <div className="mobile-order">
-                No orders yet.
-              </div>
+              <div className="mobile-order">No orders yet.</div>
             ) : (
               recentOrders.map((order) => (
                 <div className="mobile-order" key={order.id}>
                   <div className="mobile-order-top">
                     <strong>
-                      {order.customerName || order.customer || "Customer"}
+                      {order.customerName ||
+                        order.customer ||
+                        "Customer"}
                     </strong>
 
                     <span
@@ -519,9 +681,7 @@ function Dashboard() {
 
           <div className="delivery-list">
             {!dashboardData ? (
-              <div className="delivery-item">
-                Loading deliveries...
-              </div>
+              <div className="delivery-item">Loading deliveries...</div>
             ) : deliveries.length === 0 ? (
               <div className="delivery-item">
                 <div className="delivery-info">
@@ -531,10 +691,7 @@ function Dashboard() {
               </div>
             ) : (
               deliveries.map((delivery) => (
-                <div
-                  className="delivery-item"
-                  key={delivery.id}
-                >
+                <div className="delivery-item" key={delivery.id}>
                   <div className="delivery-date-icon">
                     <Clock size={19} />
                   </div>
@@ -546,9 +703,7 @@ function Dashboard() {
                         "Customer"}
                     </strong>
 
-                    <span>
-                      {getGarmentNames(delivery.items)}
-                    </span>
+                    <span>{getGarmentNames(delivery.items)}</span>
                   </div>
 
                   <span
@@ -567,16 +722,162 @@ function Dashboard() {
 
           <button
             className="delivery-footer"
-            onClick={() => window.dispatchEvent(
-              new CustomEvent("tailordesk:navigate", {
-                detail: "Orders",
-              })
-            )}
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("tailordesk:navigate", {
+                  detail: "Orders",
+                })
+              )
+            }
           >
             View delivery schedule <ChevronRight size={16} />
           </button>
         </section>
       </div>
+
+      {/* Reports and Analytics */}
+      <section className="reports-section">
+        <div className="reports-heading">
+          <div>
+            <h2>Reports & Analytics</h2>
+            <p>Track your shop performance and financial activity.</p>
+          </div>
+
+          <div className="reports-period">
+            <CalendarDays size={17} />
+            <select
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            >
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+        </div>
+
+        {!dashboardData ? (
+          <div className="reports-panel">
+            Loading reports...
+          </div>
+        ) : (
+          <>
+            <div className="reports-stats">
+              <div className="report-stat-card">
+                <div className="report-stat-icon purple">
+                  <ShoppingBag size={21} />
+                </div>
+                <span>Total Orders</span>
+                <h3>{report.totalOrders}</h3>
+                <small>Selected period</small>
+              </div>
+
+              <div className="report-stat-card">
+                <div className="report-stat-icon green">
+                  <Wallet size={21} />
+                </div>
+                <span>Payments Collected</span>
+                <h3>{formatCurrency(report.collected)}</h3>
+                <small>Selected period</small>
+              </div>
+
+              <div className="report-stat-card">
+                <div className="report-stat-icon blue">
+                  <Users size={21} />
+                </div>
+                <span>Customers</span>
+                <h3>{report.customerCount}</h3>
+                <small>With orders in selected period</small>
+              </div>
+
+              <div className="report-stat-card">
+                <div className="report-stat-icon orange">
+                  <TrendingUp size={21} />
+                </div>
+                <span>Total Unpaid</span>
+                <h3>{formatCurrency(report.totalUnpaid)}</h3>
+                <small>Current balance across all orders</small>
+              </div>
+            </div>
+
+            <div className="reports-grid">
+              <section className="reports-panel">
+                <div className="reports-panel-heading">
+                  <div>
+                    <h3>Order Status Overview</h3>
+                    <p>Orders grouped by their current status.</p>
+                  </div>
+                </div>
+
+                <div className="report-status-list">
+                  {report.statuses.map((status) => {
+                    const Icon = status.icon;
+
+                    const percentage =
+                      report.statusTotal > 0
+                        ? (status.count / report.statusTotal) * 100
+                        : 0;
+
+                    return (
+                      <div
+                        className="report-status-item"
+                        key={status.label}
+                      >
+                        <div className={`report-status-icon ${status.color}`}>
+                          <Icon size={18} />
+                        </div>
+
+                        <div className="report-status-info">
+                          <span>{status.label}</span>
+                          <div className="report-status-track">
+                            <div
+                              className={`report-status-fill ${status.color}`}
+                              style={{ width: `${percentage}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <strong>{status.count}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="reports-panel">
+                <div className="reports-panel-heading">
+                  <div>
+                    <h3>Financial Summary</h3>
+                    <p>Overview of payments and unpaid amounts.</p>
+                  </div>
+                </div>
+
+                <div className="financial-summary">
+                  <div>
+                    <span>Payments Collected</span>
+                    <strong className="financial-positive">
+                      {formatCurrency(report.collected)}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Total Unpaid</span>
+                    <strong className="financial-negative">
+                      {formatCurrency(report.totalUnpaid)}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Orders Created</span>
+                    <strong>{report.totalOrders}</strong>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </>
+        )}
+      </section>
 
       <footer className="dashboard-footer">
         <span>Tailor Desk © {new Date().getFullYear()}</span>
@@ -586,19 +887,28 @@ function Dashboard() {
   );
 }
 
+// Main App
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navIntent, setNavIntent] = useState(null);
 
-  function handleNavigation(label) {
+  function handleNavigation(label, intent = null) {
     setActivePage(label);
+    setNavIntent(intent);
     setMobileMenuOpen(false);
   }
 
-  // Allow dashboard quick actions to navigate to other pages
-  useState(() => {
+  // Dashboard quick-action navigation
+  useEffect(() => {
     const handleDashboardNavigation = (event) => {
-      handleNavigation(event.detail);
+      const detail = event.detail;
+
+      if (detail && typeof detail === "object") {
+        handleNavigation(detail.page, detail.intent || null);
+      } else {
+        handleNavigation(detail);
+      }
     };
 
     window.addEventListener(
@@ -612,12 +922,17 @@ function App() {
         handleDashboardNavigation
       );
     };
-  });
+  }, []);
 
   function renderActivePage() {
     switch (activePage) {
       case "Customers":
-        return <Customers />;
+        return (
+          <Customers
+            initialAction={navIntent?.action || null}
+            onIntentHandled={() => setNavIntent(null)}
+          />
+        );
 
       case "Measurements":
         return <Measurements />;
@@ -629,24 +944,37 @@ function App() {
         return <Orders />;
 
       case "Payments":
-        return <Payments />;
-
-      case "Reports":
-        return <Reports />;
+        return (
+          <Payments
+            initialAction={navIntent?.action || null}
+            onIntentHandled={() => setNavIntent(null)}
+          />
+        );
 
       case "Settings":
         return <SettingsPage />;
 
       default:
-        return (
-          <Dashboard />
-        );
+        return <Dashboard />;
     }
   }
 
-  const mobileMoreSelected =
-    activePage !== "Dashboard" &&
-    !["Customers", "Orders", "Payments"].includes(activePage);
+  const mobileMoreSelected = ![
+    "Dashboard",
+    "Customers",
+    "Orders",
+    "Payments",
+  ].includes(activePage);
+
+  const pageDescriptions = {
+    Dashboard: "Welcome back! Here's your business overview.",
+    Customers: "Manage your customer information and profiles.",
+    Measurements: "Manage customer measurements and profiles.",
+    Garments: "Manage your garment types and categories.",
+    Orders: "Manage tailoring orders and deliveries.",
+    Payments: "Track customer payments and transactions.",
+    Settings: "Manage your shop and application preferences.",
+  };
 
   return (
     <div className="app-shell">
@@ -712,7 +1040,7 @@ function App() {
         >
           <aside
             className="mobile-drawer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="drawer-header">
               <div className="brand">
@@ -783,23 +1111,7 @@ function App() {
 
             <div>
               <h1>{activePage}</h1>
-              <p>
-                {activePage === "Dashboard"
-                  ? "Welcome back! Here's your business overview."
-                  : activePage === "Customers"
-                  ? "Manage your customer information and profiles."
-                  : activePage === "Measurements"
-                  ? "Manage customer measurements and profiles."
-                  : activePage === "Garments"
-                  ? "Manage your garment types and categories."
-                  : activePage === "Orders"
-                  ? "Manage tailoring orders and deliveries."
-                  : activePage === "Payments"
-                  ? "Track customer payments and transactions."
-                  : activePage === "Reports"
-                  ? "View your tailoring business performance."
-                  : "Manage your shop and application preferences."}
-              </p>
+              <p>{pageDescriptions[activePage] || pageDescriptions.Dashboard}</p>
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   Plus,
@@ -9,17 +9,21 @@ import {
   Pencil,
   Trash2,
   X,
+  ChevronRight,
 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
+
 import db from "../database/localDb";
 import {
   addCustomer,
   updateCustomer,
   deleteCustomer,
 } from "../services/customerService";
+
+import CustomerProfile from "./CustomerProfile";
 import "../styles/Customers.css";
 
-export default function Customers() {
+export default function Customers({ initialAction = null, onIntentHandled } = {}) {
   const customers = useLiveQuery(
     () => db.customers.orderBy("name").toArray(),
     [],
@@ -39,6 +43,8 @@ export default function Customers() {
   );
 
   const [search, setSearch] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -58,21 +64,32 @@ export default function Customers() {
 
   function openAddForm() {
     setEditingId(null);
+
     setForm({
       name: "",
       phone: "",
       address: "",
     });
+
     setError("");
     setShowForm(true);
   }
+
+  // Support deep links such as the dashboard "Add Customer" quick action.
+  useEffect(() => {
+    if (initialAction === "add-customer") {
+      openAddForm();
+      onIntentHandled?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAction]);
 
   function openEditForm(customer) {
     setEditingId(customer.id);
 
     setForm({
-      name: customer.name,
-      phone: customer.phone,
+      name: customer.name || "",
+      phone: customer.phone || "",
       address: customer.address || "",
     });
 
@@ -93,9 +110,17 @@ export default function Customers() {
       setError("");
 
       if (editingId !== null) {
-        await updateCustomer(editingId, form);
+        await updateCustomer(editingId, {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          address: form.address.trim(),
+        });
       } else {
-        await addCustomer(form);
+        await addCustomer({
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          address: form.address.trim(),
+        });
       }
 
       setShowForm(false);
@@ -151,12 +176,22 @@ export default function Customers() {
     setError("");
   }
 
+  if (selectedCustomerId !== null) {
+    return (
+      <CustomerProfile
+        customerId={selectedCustomerId}
+        onBack={() => setSelectedCustomerId(null)}
+        onEdit={(customer) => openEditForm(customer)}
+      />
+    );
+  }
+
   return (
     <div className="customers-page">
       <div className="customers-heading">
         <div>
           <h1>Customers</h1>
-          <p>Manage your customer information and profiles.</p>
+          <p>Manage your customers and their complete profiles.</p>
         </div>
 
         <button className="customer-add-btn" onClick={openAddForm}>
@@ -225,8 +260,24 @@ export default function Customers() {
               (order) => order.customerId === customer.id
             ).length;
 
+            const totalMeasurements = measurements.filter(
+              (measurement) => measurement.customerId === customer.id
+            ).length;
+
             return (
-              <div className="customer-card" key={customer.id}>
+              <div
+                className="customer-card customer-card-clickable"
+                key={customer.id}
+                onClick={() => setSelectedCustomerId(customer.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedCustomerId(customer.id);
+                  }
+                }}
+              >
                 <div className="customer-avatar">
                   {customer.name.charAt(0).toUpperCase()}
                 </div>
@@ -245,6 +296,10 @@ export default function Customers() {
                       {customer.address || "No address added"}
                     </span>
                   </div>
+
+                  <div className="customer-profile-counts">
+                    {totalOrders} Orders · {totalMeasurements} Measurement Profiles
+                  </div>
                 </div>
 
                 <div className="customer-orders">
@@ -252,7 +307,10 @@ export default function Customers() {
                   <span>Orders</span>
                 </div>
 
-                <div className="customer-actions">
+                <div
+                  className="customer-actions"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     onClick={() => openEditForm(customer)}
                     aria-label="Edit customer"
@@ -269,6 +327,11 @@ export default function Customers() {
                     <Trash2 size={17} />
                   </button>
                 </div>
+
+                <ChevronRight
+                  className="customer-open-icon"
+                  size={19}
+                />
               </div>
             );
           })

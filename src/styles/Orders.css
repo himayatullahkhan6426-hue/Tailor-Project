@@ -350,6 +350,30 @@
   color: #7653d6;
 }
 
+.order-card-actions .order-payment-btn {
+  border-color: #dcd3ff;
+  background: #f4f0ff;
+  color: #7653d6;
+  font-weight: 650;
+}
+
+.order-card-actions .order-payment-btn:hover {
+  background: #7653d6;
+  border-color: #7653d6;
+  color: white;
+}
+
+.order-card-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.order-card-actions .order-payment-btn:disabled:hover {
+  background: #f4f0ff;
+  border-color: #dcd3ff;
+  color: #7653d6;
+}
+
 .order-card-actions .order-delete-btn:hover {
   background: #fff0f0;
   color: #e34e4e;
@@ -591,6 +615,45 @@
   color: white;
 }
 
+.order-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.order-payment-modal {
+  max-width: 520px;
+}
+
+.order-payment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 13px;
+  border-radius: 10px;
+  background: #f8f7fc;
+}
+
+.order-payment-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-payment-summary span {
+  color: #85899a;
+  font-size: 10px;
+}
+
+.order-payment-summary strong {
+  color: #303247;
+  font-size: 13px;
+}
+
+.order-payment-summary .order-payment-remaining {
+  color: #e34e4e;
+}
+
 @media (max-width: 1050px) {
   .orders-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -673,6 +736,14 @@
 
   .order-card-actions select {
     flex: 1;
+  }
+
+  .order-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .order-payment-summary {
+    grid-template-columns: 1fr;
   }
 
   .order-modal {

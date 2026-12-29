@@ -14,6 +14,7 @@ import {
   UserRound,
   Package,
   Minus,
+  Wallet,
 } from "lucide-react";
 
 import db from "../database/localDb";
@@ -171,6 +172,108 @@ function Orders() {
     (sum, order) => sum + order.unpaid,
     0
   );
+
+  const [paymentOrder, setPaymentOrder] = useState(null);
+  const [paymentForm, setPaymentForm] = useState({
+    amount: "",
+    method: "Cash",
+    date: new Date().toISOString().slice(0, 10),
+    notes: "",
+  });
+  const [savingPayment, setSavingPayment] = useState(false);
+
+  const openPaymentModal = (order) => {
+    if (order.unpaid <= 0) {
+      alert("This order is fully paid.");
+      return;
+    }
+
+    setPaymentOrder(order);
+    setPaymentForm({
+      amount: "",
+      method: "Cash",
+      date: new Date().toISOString().slice(0, 10),
+      notes: "",
+    });
+  };
+
+  const closePaymentModal = () => {
+    if (savingPayment) return;
+    setPaymentOrder(null);
+  };
+
+  const handlePaymentSubmit = async (event) => {
+    event.preventDefault();
+
+    if (savingPayment || !paymentOrder) return;
+
+    const amount = Number(paymentForm.amount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert("Please enter a valid payment amount.");
+      return;
+    }
+
+    if (amount > paymentOrder.unpaid + 0.001) {
+      alert(
+        `Payment exceeds the remaining balance (${formatCurrency(paymentOrder.unpaid)}).`
+      );
+      return;
+    }
+
+    try {
+      setSavingPayment(true);
+
+      const now = new Date().toISOString();
+      const orderId = paymentOrder.id;
+
+      await db.transaction("rw", db.payments, db.orders, async () => {
+        await db.payments.add({
+          customerId: Number(paymentOrder.customerId),
+          customerName: paymentOrder.customer,
+          customer: paymentOrder.customer,
+          orderId,
+          amount,
+          method: paymentForm.method,
+          paymentDate: paymentForm.date,
+          date: paymentForm.date,
+          notes:
+            paymentForm.notes.trim() ||
+            `Payment for order #${orderId}`,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        const orderPayments = await db.payments
+          .where("orderId")
+          .equals(orderId)
+          .toArray();
+
+        const paidAmount = orderPayments.reduce(
+          (sum, payment) => sum + Number(payment.amount || 0),
+          0
+        );
+
+        const storedOrder = await db.orders.get(orderId);
+
+        await db.orders.update(orderId, {
+          advance: paidAmount,
+          unpaidAmount: Math.max(
+            0,
+            Number(storedOrder?.totalAmount || 0) - paidAmount
+          ),
+          updatedAt: now,
+        });
+      });
+
+      setPaymentOrder(null);
+    } catch (error) {
+      console.error("Order payment save error:", error);
+      alert(error.message || "Unable to save payment.");
+    } finally {
+      setSavingPayment(false);
+    }
+  };
 
   const openAddModal = () => {
     if (!customers.length || !garments.length) {
@@ -700,6 +803,20 @@ function Orders() {
                   ))}
                 </select>
 
+                <button
+                  className="order-payment-btn"
+                  onClick={() => openPaymentModal(order)}
+                  disabled={order.unpaid <= 0}
+                  title={
+                    order.unpaid <= 0
+                      ? "Order is fully paid"
+                      : "Record a payment for this order"
+                  }
+                >
+                  <Wallet size={15} />
+                  Record Payment
+                </button>
+
                 <button onClick={() => openEditModal(order)}>
                   <Pencil size={15} />
                   Edit
@@ -1004,6 +1121,146 @@ function Orders() {
                     : editingId !== null
                     ? "Save Changes"
                     : "Create Order"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {paymentOrder && (
+        <div
+          className="order-modal-overlay"
+          onClick={closePaymentModal}
+        >
+          <div
+            className="order-modal order-payment-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="order-modal-header">
+              <div>
+                <h3>Record Payment</h3>
+                <p>
+                  Order #{paymentOrder.id} · {paymentOrder.customer}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="order-close-btn"
+                onClick={closePaymentModal}
+                disabled={savingPayment}
+                aria-label="Close"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="order-payment-summary">
+              <div>
+                <span>Order Total</span>
+                <strong>{formatCurrency(paymentOrder.total)}</strong>
+              </div>
+              <div>
+                <span>Paid</span>
+                <strong>{formatCurrency(paymentOrder.paid)}</strong>
+              </div>
+              <div>
+                <span>Remaining</span>
+                <strong className="order-payment-remaining">
+                  {formatCurrency(paymentOrder.unpaid)}
+                </strong>
+              </div>
+            </div>
+
+            <form onSubmit={handlePaymentSubmit}>
+              <div className="order-form-grid">
+                <div className="order-form-group">
+                  <label>Amount (Rs.) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={paymentForm.amount}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        amount: e.target.value,
+                      })
+                    }
+                    placeholder="Enter payment amount"
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                <div className="order-form-group">
+                  <label>Payment Date *</label>
+                  <input
+                    type="date"
+                    value={paymentForm.date}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        date: e.target.value,
+                      })
+                    }
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="order-form-grid">
+                <div className="order-form-group">
+                  <label>Payment Method</label>
+                  <select
+                    value={paymentForm.method}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        method: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Easypaisa">Easypaisa</option>
+                    <option value="JazzCash">JazzCash</option>
+                  </select>
+                </div>
+
+                <div className="order-form-group">
+                  <label>Notes</label>
+                  <input
+                    type="text"
+                    value={paymentForm.notes}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        notes: e.target.value,
+                      })
+                    }
+                    placeholder="Optional payment note"
+                  />
+                </div>
+              </div>
+
+              <div className="order-modal-actions">
+                <button
+                  type="button"
+                  className="order-cancel-btn"
+                  onClick={closePaymentModal}
+                  disabled={savingPayment}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="order-save-btn"
+                  disabled={savingPayment}
+                >
+                  {savingPayment ? "Saving..." : "Save Payment"}
                 </button>
               </div>
             </form>

@@ -1,4 +1,5 @@
 import db from "../database/localDb";
+import { ensureDefaultTemplates } from "./measurementTemplateService";
 
 const defaultGarments = [
   // Traditional
@@ -32,20 +33,31 @@ const defaultGarments = [
 ];
 
 export const initializeDatabase = async () => {
-  await db.transaction("rw", db.garmentTypes, async () => {
-    const existingGarments = await db.garmentTypes.toArray();
+  await db.transaction(
+    "rw",
+    db.garmentTypes,
+    db.measurementTemplates,
+    async () => {
+      const existingGarments = await db.garmentTypes.toArray();
 
-    if (existingGarments.length === 0) {
-      await db.garmentTypes.bulkAdd(
-        defaultGarments.map((garment) => ({
-          ...garment,
-          description: "",
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        }))
-      );
+      if (existingGarments.length === 0) {
+        await db.garmentTypes.bulkAdd(
+          defaultGarments.map((garment) => ({
+            ...garment,
+            description: "",
+            isActive: true,
+            createdAt: new Date().toISOString(),
+          }))
+        );
+      }
+
+      const garments = await db.garmentTypes.toArray();
+
+      // Give every garment (default or custom) measurement fields so the
+      // measurement form is never empty.
+      await ensureDefaultTemplates(garments);
     }
-  });
+  );
 
   return true;
 };

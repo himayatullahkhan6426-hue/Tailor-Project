@@ -1,370 +1,229 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   Plus,
   Search,
-  Wallet,
-  TrendingUp,
-  Receipt,
-  CalendarDays,
   X,
   Pencil,
   Trash2,
+  Upload,
+  Download,
+  Receipt,
+  Wallet,
+  TrendingUp,
+  Filter,
+  CreditCard,
 } from "lucide-react";
-import { db } from "../database/localDb";
+
+import db from "../database/localDb";
 import "../styles/Payments.css";
 
-const methods = ["Cash", "Bank Transfer", "Easypaisa", "JazzCash"];
+const paymentMethods = ["Cash", "Bank Transfer", "Easypaisa", "JazzCash"];
+const emptyList = [];
 
-const formatCurrency = (amount) =>
-  `Rs. ${Number(amount || 0).toLocaleString("en-PK")}`;
+function formatCurrency(value) {
+  return `Rs. ${Number(value || 0).toLocaleString("en-PK")}`;
+}
 
-const getToday = () => {
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function getToday() {
   const date = new Date();
   const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000)
-    .toISOString()
-    .slice(0, 10);
-};
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+}
 
-const getPaymentDate = (payment) =>
-  payment.paymentDate || payment.date || "";
+function getPaymentDate(payment) {
+  return payment.paymentDate || payment.date || "";
+}
 
-const getPaymentCustomerName = (payment, customers) => {
-  const customer = customers.find(
-    (item) => Number(item.id) === Number(payment.customerId)
-  );
+function isWithinPeriod(dateValue, period) {
+  if (period === "all") return true;
+  if (!dateValue) return false;
 
-  return payment.customerName || payment.customer || customer?.name || "Unknown";
-};
+  const value = String(dateValue).slice(0, 10);
+  const today = getToday();
 
-// Keeps older orders with an advance payment compatible with payment history.
-const ensureLegacyAdvance = async (orderId) => {
-  if (!orderId) return;
+  if (period === "today") return value === today;
+  if (period === "week") return value >= new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10) && value <= today;
+  if (period === "month") return value.slice(0, 7) === today.slice(0, 7);
 
-  const order = await db.orders.get(Number(orderId));
-  if (!order) return;
+  return true;
+}
 
-  const existingPayments = await db.payments
-    .where("orderId")
-    .equals(Number(orderId))
-    .toArray();
+function escapeCsv(value) {
+  const text = String(value ?? "");
+  return `"${text.replace(/"/g, '""')}"`;
+}
 
-  if (existingPayments.length === 0 && Number(order.advance || 0) > 0) {
-    await db.payments.add({
-      customerId: order.customerId,
-      customerName: order.customerName || "",
-      customer: order.customerName || "",
-      orderId: Number(orderId),
-      amount: Number(order.advance),
-      method: "Cash",
-      paymentDate: order.orderDate || getToday(),
-      date: order.orderDate || getToday(),
-      notes: "Previously recorded advance payment",
-      createdAt: new Date().toISOString(),
-    });
-  }
-};
+export default function Payments({ initialAction = null, onIntentHandled } = {}) {
+  const data = useLiveQuery(async () => {
+    const [payments, customers, orders, orderItems] = await Promise.all([
+      db.payments.toArray(),
+      db.customers.toArray(),
+      db.orders.toArray(),
+      db.orderItems.toArray(),
+    ]);
 
-// Recalculates an order using its payment records as the source of truth.
-const recalculateOrderBalance = async (orderId) => {
-  if (!orderId) return;
+    return { payments, customers, orders, orderItems };
+  }, [], null);
 
-  const order = await db.orders.get(Number(orderId));
-  if (!order) return;
-
-  const orderPayments = await db.payments
-    .where("orderId")
-    .equals(Number(orderId))
-    .toArray();
-
-  const paidAmount = orderPayments.reduce(
-    (sum, payment) => sum + Number(payment.amount || 0),
-    0
-  );
-
-  const totalAmount = Number(order.totalAmount || 0);
-
-  await db.orders.update(Number(orderId), {
-    advance: paidAmount,
-    unpaidAmount: Math.max(0, totalAmount - paidAmount),
-    updatedAt: new Date().toISOString(),
-  });
-};
-
-function Payments() {
-  const databaseData = useLiveQuery(
-    async () => {
-      const [customers, orders, payments] = await Promise.all([
-        db.customers.toArray(),
-        db.orders.toArray(),
-        db.payments.toArray(),
-      ]);
-
-      return { customers, orders, payments };
-    },
-    [],
-    { customers: [], orders: [], payments: [] }
-  );
-
-  const { customers, orders, payments } = databaseData;
+  const payments = data?.payments ?? emptyList;
+  const customers = data?.customers ?? emptyList;
+  const orders = data?.orders ?? emptyList;
+  const orderItems = data?.orderItems ?? emptyList;
 
   const [search, setSearch] = useState("");
-  const [activeMethod, setActiveMethod] = useState("All");
+  const [methodFilter, setMethodFilter] = useState("All");
+  const [period, setPeriod] = useState("all");
+
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const emptyForm = {
     customerId: "",
     orderId: "",
-    date: getToday(),
     amount: "",
     method: "Cash",
+    date: getToday(),
     notes: "",
   };
 
   const [form, setForm] = useState(emptyForm);
 
-  const activeCustomers = useMemo(
-    () => customers.filter((customer) => customer.isActive !== false),
-    [customers]
-  );
+  const customerById = useMemo(() => {
+    const map = new Map();
+    customers.forEach((customer) => map.set(customer.id, customer));
+    return map;
+  }, [customers]);
 
-  const customerOrders = useMemo(() => {
-    if (!form.customerId) return [];
+  const orderById = useMemo(() => {
+    const map = new Map();
+    orders.forEach((order) => map.set(order.id, order));
+    return map;
+  }, [orders]);
 
-    return orders.filter(
-      (order) =>
-        Number(order.customerId) === Number(form.customerId) &&
-        order.status !== "Cancelled"
-    );
-  }, [orders, form.customerId]);
-
-  const paymentRecords = useMemo(() => {
-    return payments.map((payment) => {
-      const customer = customers.find(
-        (item) => Number(item.id) === Number(payment.customerId)
-      );
-
-      return {
-        ...payment,
-        customer: getPaymentCustomerName(payment, customers),
-        date: getPaymentDate(payment),
-      };
+  const itemsByOrder = useMemo(() => {
+    const map = new Map();
+    orderItems.forEach((item) => {
+      if (!map.has(item.orderId)) map.set(item.orderId, []);
+      map.get(item.orderId).push(item);
     });
-  }, [payments, customers]);
+    return map;
+  }, [orderItems]);
 
-  const filteredPayments = useMemo(() => {
-    const searchText = search.toLowerCase();
+  const records = useMemo(() => {
+    return payments
+      .map((payment) => {
+        const customer = customerById.get(Number(payment.customerId));
+        const order = payment.orderId
+          ? orderById.get(Number(payment.orderId))
+          : null;
 
-    return paymentRecords.filter((payment) => {
+        const items = order ? itemsByOrder.get(order.id) || [] : [];
+
+        return {
+          ...payment,
+          customerName:
+            payment.customerName ||
+            payment.customer ||
+            customer?.name ||
+            "Unknown customer",
+          orderLabel: order
+            ? `Order #${order.id}${items.length ? ` · ${items.map((item) => item.garmentName || "Garment").join(", ")}` : ""}`
+            : "General payment",
+        };
+      })
+      .sort(
+        (a, b) =>
+          new Date(getPaymentDate(b) || 0) - new Date(getPaymentDate(a) || 0)
+      );
+  }, [payments, customerById, orderById, itemsByOrder]);
+
+  const filtered = useMemo(() => {
+    const term = search.toLowerCase().trim();
+
+    return records.filter((record) => {
       const matchesMethod =
-        activeMethod === "All" || payment.method === activeMethod;
+        methodFilter === "All" || record.method === methodFilter;
+
+      const matchesPeriod = isWithinPeriod(getPaymentDate(record), period);
 
       const matchesSearch =
-        payment.customer.toLowerCase().includes(searchText) ||
-        String(payment.orderId || "").includes(searchText) ||
-        String(payment.id).includes(searchText);
+        !term ||
+        record.customerName.toLowerCase().includes(term) ||
+        record.method.toLowerCase().includes(term) ||
+        record.orderLabel.toLowerCase().includes(term) ||
+        String(record.amount).includes(term) ||
+        (record.notes || "").toLowerCase().includes(term);
 
-      return matchesMethod && matchesSearch;
+      return matchesMethod && matchesPeriod && matchesSearch;
     });
-  }, [paymentRecords, search, activeMethod]);
+  }, [records, search, methodFilter, period]);
 
-  const totalCollected = paymentRecords.reduce(
-    (sum, payment) => sum + Number(payment.amount || 0),
-    0
-  );
+  const stats = useMemo(() => {
+    const totalCollected = filtered.reduce(
+      (sum, record) => sum + Number(record.amount || 0),
+      0
+    );
 
-  const currentMonthCollected = paymentRecords
-    .filter((payment) => {
-      const paymentDate = payment.date;
-      const today = getToday();
+    const thisMonth = records
+      .filter((record) => isWithinPeriod(getPaymentDate(record), "month"))
+      .reduce((sum, record) => sum + Number(record.amount || 0), 0);
 
-      return paymentDate.slice(0, 7) === today.slice(0, 7);
-    })
-    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const methods = new Set(records.map((record) => record.method));
+
+    return {
+      totalCollected,
+      count: filtered.length,
+      thisMonth,
+      methodCount: methods.size,
+      average: filtered.length ? totalCollected / filtered.length : 0,
+    };
+  }, [filtered, records]);
 
   const openAddModal = () => {
     setEditingId(null);
-    setForm({ ...emptyForm, date: getToday() });
-    setShowModal(true);
-  };
-
-  const openEditModal = (payment) => {
-    const customer = customers.find(
-      (item) => Number(item.id) === Number(payment.customerId)
-    ) || customers.find(
-      (item) => item.name === (payment.customerName || payment.customer)
-    );
-
-    setEditingId(payment.id);
     setForm({
-      customerId: customer ? String(customer.id) : "",
-      orderId: payment.orderId ? String(payment.orderId) : "",
-      date: getPaymentDate(payment) || getToday(),
-      amount: String(payment.amount || ""),
-      method: payment.method || "Cash",
-      notes: payment.notes || "",
+      ...emptyForm,
+      customerId: String(customers[0]?.id || ""),
+      date: getToday(),
     });
     setShowModal(true);
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
-    const amount = Number(form.amount);
-    const customerId = Number(form.customerId);
-    const orderId = form.orderId ? Number(form.orderId) : null;
-
-    if (!customerId || !form.date || !Number.isFinite(amount) || amount <= 0) {
-      alert("Please enter valid payment details.");
-      return;
+  // Support deep links such as the dashboard "Record Payment" quick action.
+  useEffect(() => {
+    if (initialAction === "record-payment" && customers.length > 0) {
+      openAddModal();
+      onIntentHandled?.();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAction, customers.length]);
 
-    const customer = customers.find(
-      (item) => Number(item.id) === customerId
-    );
-
-    if (!customer) {
-      alert("Please select a valid customer.");
-      return;
-    }
-
-    if (orderId) {
-      const selectedOrder = orders.find(
-        (order) =>
-          Number(order.id) === orderId &&
-          Number(order.customerId) === customerId
-      );
-
-      if (!selectedOrder) {
-        alert("Please select a valid order for this customer.");
-        return;
-      }
-    }
-
-    setSaving(true);
-
-    try {
-      await db.transaction("rw", db.payments, db.orders, async () => {
-        const oldPayment =
-          editingId !== null ? await db.payments.get(editingId) : null;
-
-        const oldOrderId = oldPayment?.orderId
-          ? Number(oldPayment.orderId)
-          : null;
-
-        // Preserve any legacy advance before changing payment records.
-        if (oldOrderId) {
-          await ensureLegacyAdvance(oldOrderId);
-        }
-
-        if (orderId && orderId !== oldOrderId) {
-          await ensureLegacyAdvance(orderId);
-        }
-
-        // Calculate the target order's balance before accepting payment.
-        if (orderId) {
-          const targetOrder = await db.orders.get(orderId);
-          const targetPayments = await db.payments
-            .where("orderId")
-            .equals(orderId)
-            .toArray();
-
-          const alreadyPaid = targetPayments.reduce(
-            (sum, payment) => {
-              if (editingId !== null && Number(payment.id) === Number(editingId)) {
-                return sum;
-              }
-              return sum + Number(payment.amount || 0);
-            },
-            0
-          );
-
-          const totalAmount = Number(targetOrder?.totalAmount || 0);
-
-          if (alreadyPaid + amount > totalAmount) {
-            throw new Error(
-              `Payment exceeds the remaining order balance. Remaining balance: ${formatCurrency(
-                Math.max(0, totalAmount - alreadyPaid)
-              )}`
-            );
-          }
-        }
-
-        const paymentData = {
-          customerId,
-          customerName: customer.name,
-          customer: customer.name,
-          orderId,
-          amount,
-          method: form.method,
-          paymentDate: form.date,
-          date: form.date,
-          notes: form.notes.trim(),
-          updatedAt: new Date().toISOString(),
-        };
-
-        if (editingId !== null) {
-          await db.payments.update(editingId, paymentData);
-        } else {
-          await db.payments.add({
-            ...paymentData,
-            createdAt: new Date().toISOString(),
-          });
-        }
-
-        if (oldOrderId) {
-          await recalculateOrderBalance(oldOrderId);
-        }
-
-        if (orderId && orderId !== oldOrderId) {
-          await recalculateOrderBalance(orderId);
-        } else if (orderId) {
-          await recalculateOrderBalance(orderId);
-        }
-      });
-
-      setShowModal(false);
-      setEditingId(null);
-      setForm({ ...emptyForm, date: getToday() });
-    } catch (error) {
-      alert(error.message || "Unable to save payment.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const deletePayment = async (payment) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this payment record? The related order balance will be updated."
-      )
-    ) {
-      return;
-    }
-
-    try {
-      await db.transaction("rw", db.payments, db.orders, async () => {
-        const orderId = payment.orderId
-          ? Number(payment.orderId)
-          : null;
-
-        if (orderId) {
-          await ensureLegacyAdvance(orderId);
-        }
-
-        await db.payments.delete(payment.id);
-
-        if (orderId) {
-          await recalculateOrderBalance(orderId);
-        }
-      });
-    } catch (error) {
-      alert(error.message || "Unable to delete payment.");
-    }
+  const openEditModal = (record) => {
+    setEditingId(record.id);
+    setForm({
+      customerId: String(record.customerId || ""),
+      orderId: record.orderId ? String(record.orderId) : "",
+      amount: String(record.amount || ""),
+      method: record.method || "Cash",
+      date: getPaymentDate(record) || getToday(),
+      notes: record.notes || "",
+    });
+    setShowModal(true);
   };
 
   const closeModal = () => {
@@ -373,18 +232,257 @@ function Payments() {
     setEditingId(null);
   };
 
+  const customerOrders = useMemo(() => {
+    if (!form.customerId) return [];
+
+    return orders
+      .filter(
+        (order) =>
+          Number(order.customerId) === Number(form.customerId) &&
+          order.status !== "Cancelled"
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.orderDate || 0) - new Date(a.orderDate || 0)
+      );
+  }, [orders, form.customerId]);
+
+  const remainingBalance = (order) => {
+    if (!order) return 0;
+
+    const total = Number(order.totalAmount || 0);
+    const paid = payments
+      .filter(
+        (payment) =>
+          Number(payment.orderId) === Number(order.id) &&
+          Number(payment.id) !== Number(editingId)
+      )
+      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+
+    const legacy =
+      payments.some((payment) => Number(payment.orderId) === Number(order.id))
+        ? 0
+        : Number(order.advance || 0);
+
+    return Math.max(0, total - paid - legacy);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (saving) return;
+
+    const amount = Number(form.amount);
+
+    if (!form.customerId || !form.date || !Number.isFinite(amount) || amount <= 0) {
+      window.alert("Please select a customer and enter a valid amount and date.");
+      return;
+    }
+
+    const selectedOrder = form.orderId
+      ? orders.find((order) => Number(order.id) === Number(form.orderId))
+      : null;
+
+    if (form.orderId && !selectedOrder) {
+      window.alert("Please select a valid order.");
+      return;
+    }
+
+    if (selectedOrder) {
+      if (Number(selectedOrder.customerId) !== Number(form.customerId)) {
+        window.alert("This order does not belong to the selected customer.");
+        return;
+      }
+
+      if (amount > remainingBalance(selectedOrder) + 0.001) {
+        window.alert(
+          `This payment exceeds the remaining order balance. Remaining balance: ${formatCurrency(remainingBalance(selectedOrder))}`
+        );
+        return;
+      }
+    }
+
+    try {
+      setSaving(true);
+
+      const customer = customerById.get(Number(form.customerId));
+      const now = new Date().toISOString();
+      const orderId = form.orderId ? Number(form.orderId) : null;
+
+      const paymentData = {
+        customerId: Number(form.customerId),
+        customerName: customer?.name || "",
+        customer: customer?.name || "",
+        orderId,
+        amount,
+        method: form.method,
+        paymentDate: form.date,
+        date: form.date,
+        notes: form.notes.trim(),
+        updatedAt: now,
+      };
+
+      await db.transaction("rw", db.payments, db.orders, async () => {
+        const previous = editingId !== null
+          ? await db.payments.get(editingId)
+          : null;
+
+        if (editingId !== null) {
+          await db.payments.update(editingId, paymentData);
+        } else {
+          await db.payments.add({
+            ...paymentData,
+            createdAt: now,
+          });
+        }
+
+        const affectedOrderIds = new Set(
+          [previous?.orderId, orderId]
+            .filter((value) => value !== null && value !== undefined)
+            .map(Number)
+        );
+
+        for (const affectedId of affectedOrderIds) {
+          const order = await db.orders.get(affectedId);
+          if (!order) continue;
+
+          const orderPayments = await db.payments
+            .where("orderId")
+            .equals(affectedId)
+            .toArray();
+
+          const paidAmount = orderPayments.reduce(
+            (sum, payment) => sum + Number(payment.amount || 0),
+            0
+          );
+
+          await db.orders.update(affectedId, {
+            advance: paidAmount,
+            unpaidAmount: Math.max(0, Number(order.totalAmount || 0) - paidAmount),
+            updatedAt: now,
+          });
+        }
+      });
+
+      closeModal();
+    } catch (error) {
+      console.error("Payment save error:", error);
+      window.alert(error.message || "Unable to save payment.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deletePayment = async (record) => {
+    if (deletingId !== null) return;
+
+    const confirmed = window.confirm(
+      `Delete this ${formatCurrency(record.amount)} payment from ${record.customerName}? The related order balance will be updated.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(record.id);
+
+      await db.transaction("rw", db.payments, db.orders, async () => {
+        await db.payments.delete(record.id);
+
+        const orderId = record.orderId ? Number(record.orderId) : null;
+
+        if (orderId) {
+          const order = await db.orders.get(orderId);
+
+          if (order) {
+            const orderPayments = await db.payments
+              .where("orderId")
+              .equals(orderId)
+              .toArray();
+
+            const paidAmount = orderPayments.reduce(
+              (sum, payment) => sum + Number(payment.amount || 0),
+              0
+            );
+
+            await db.orders.update(orderId, {
+              advance: paidAmount,
+              unpaidAmount: Math.max(0, Number(order.totalAmount || 0) - paidAmount),
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Delete payment error:", error);
+      window.alert(error.message || "Unable to delete payment.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const exportCsv = () => {
+    if (!filtered.length) return;
+
+    const rows = [
+      ["Payment ID", "Date", "Customer", "Order", "Amount", "Method", "Notes"],
+      ...filtered.map((record) => [
+        record.id,
+        getPaymentDate(record),
+        record.customerName,
+        record.orderId ? `#${record.orderId}` : "General",
+        record.amount,
+        record.method || "",
+        record.notes || "",
+      ]),
+    ];
+
+    const csv = rows
+      .map((row) => row.map(escapeCsv).join(","))
+      .join("\r\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `payments-${getToday()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <div className="payments-page">
       <div className="payments-heading">
         <div>
           <h2>Payments</h2>
-          <p>Track customer payments and payment history.</p>
+          <p>Track every customer payment and transaction in one ledger.</p>
         </div>
 
-        <button className="payment-add-btn" onClick={openAddModal}>
-          <Plus size={19} />
-          Record Payment
-        </button>
+        <div className="payments-heading-actions">
+          <button
+            type="button"
+            className="payments-export-btn"
+            onClick={exportCsv}
+            disabled={!filtered.length}
+          >
+            <Download size={17} />
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            className="payments-add-btn"
+            onClick={openAddModal}
+            disabled={!customers.length}
+            title={!customers.length ? "Add a customer first" : ""}
+          >
+            <Plus size={19} />
+            Record Payment
+          </button>
+        </div>
       </div>
 
       <div className="payments-stats">
@@ -393,28 +491,38 @@ function Payments() {
             <Wallet size={21} />
           </div>
           <div>
-            <span>Total Collected</span>
-            <h3>{formatCurrency(totalCollected)}</h3>
+            <span>Collected (filtered)</span>
+            <h3>{formatCurrency(stats.totalCollected)}</h3>
           </div>
         </div>
 
         <div className="payment-stat-card">
           <div className="payment-stat-icon green">
+            <Receipt size={21} />
+          </div>
+          <div>
+            <span>Transactions</span>
+            <h3>{stats.count}</h3>
+          </div>
+        </div>
+
+        <div className="payment-stat-card">
+          <div className="payment-stat-icon orange">
             <TrendingUp size={21} />
           </div>
           <div>
             <span>This Month</span>
-            <h3>{formatCurrency(currentMonthCollected)}</h3>
+            <h3>{formatCurrency(stats.thisMonth)}</h3>
           </div>
         </div>
 
         <div className="payment-stat-card">
           <div className="payment-stat-icon blue">
-            <Receipt size={21} />
+            <CreditCard size={21} />
           </div>
           <div>
-            <span>Total Transactions</span>
-            <h3>{payments.length}</h3>
+            <span>Average Payment</span>
+            <h3>{formatCurrency(stats.average)}</h3>
           </div>
         </div>
       </div>
@@ -424,175 +532,192 @@ function Payments() {
           <Search size={19} />
           <input
             type="text"
-            placeholder="Search customer or order number..."
+            placeholder="Search customer, order, amount or notes..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
+          {search && (
+            <button
+              type="button"
+              className="payment-search-clear"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="payment-filters">
+          <div className="payment-filter-select">
+            <Filter size={15} />
+            <select
+              aria-label="Filter by method"
+              value={methodFilter}
+              onChange={(event) => setMethodFilter(event.target.value)}
+            >
+              <option value="All">All methods</option>
+              {paymentMethods.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="payment-filter-select">
+            <select
+              aria-label="Filter by period"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            >
+              <option value="all">All time</option>
+              <option value="today">Today</option>
+              <option value="week">Last 7 days</option>
+              <option value="month">This month</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <div className="payment-method-tabs">
-        {["All", ...methods].map((method) => (
-          <button
-            key={method}
-            className={activeMethod === method ? "active" : ""}
-            onClick={() => setActiveMethod(method)}
-          >
-            {method}
-            {method === "All" && <span>{payments.length}</span>}
-          </button>
-        ))}
-      </div>
+      {!data ? (
+        <div className="payments-empty">
+          <p>Loading payments...</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="payments-empty">
+          <Receipt size={36} />
+          <h3>
+            {records.length === 0
+              ? "No payments recorded yet"
+              : "No matching payments"}
+          </h3>
+          <p>
+            {records.length === 0
+              ? "Record your first payment to start tracking cash flow."
+              : "Try another search, method or date range."}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="payments-table-wrapper">
+            <table className="payments-table">
+              <thead>
+                <tr>
+                  <th>Payment</th>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Order</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Notes</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((record) => (
+                  <tr key={record.id}>
+                    <td className="payment-id">
+                      PAY-{String(record.id).padStart(4, "0")}
+                    </td>
+                    <td>{formatDate(getPaymentDate(record))}</td>
+                    <td className="payment-customer">{record.customerName}</td>
+                    <td>{record.orderId ? `#${record.orderId}` : "General"}</td>
+                    <td>
+                      <strong>{formatCurrency(record.amount)}</strong>
+                    </td>
+                    <td>
+                      <span
+                        className={`payment-method-badge ${String(
+                          record.method || "Cash"
+                        )
+                          .toLowerCase()
+                          .replace(/\s+/g, "-")}`}
+                      >
+                        {record.method || "Cash"}
+                      </span>
+                    </td>
+                    <td className="payment-notes">{record.notes || "—"}</td>
+                    <td>
+                      <div className="payment-actions">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(record)}
+                          aria-label="Edit payment"
+                          title="Edit"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="payment-delete-btn"
+                          onClick={() => deletePayment(record)}
+                          disabled={deletingId !== null}
+                          aria-label="Delete payment"
+                          title="Delete"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-      <div className="payments-table-wrapper">
-        <table className="payments-table">
-          <thead>
-            <tr>
-              <th>Payment</th>
-              <th>Customer</th>
-              <th>Order</th>
-              <th>Date</th>
-              <th>Method</th>
-              <th>Amount</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filteredPayments.map((payment) => (
-              <tr key={payment.id}>
-                <td>
-                  <div className="payment-reference">
-                    <div className="payment-reference-icon">
-                      <Receipt size={17} />
-                    </div>
-                    <div>
-                      <strong>
-                        PAY-{String(payment.id).padStart(4, "0")}
-                      </strong>
-                      <span>{payment.notes || "Payment received"}</span>
-                    </div>
+          <div className="payments-mobile-list">
+            {filtered.map((record) => (
+              <article className="payment-mobile-card" key={record.id}>
+                <div className="payment-mobile-top">
+                  <div>
+                    <strong>{record.customerName}</strong>
+                    <span>PAY-{String(record.id).padStart(4, "0")}</span>
                   </div>
-                </td>
-
-                <td>{payment.customer}</td>
-
-                <td>
-                  {payment.orderId ? `#${payment.orderId}` : "General"}
-                </td>
-
-                <td>
-                  <span className="payment-date">
-                    <CalendarDays size={14} />
-                    {payment.date || "—"}
-                  </span>
-                </td>
-
-                <td>
-                  <span className="payment-method-label">
-                    {payment.method}
-                  </span>
-                </td>
-
-                <td>
-                  <strong className="payment-amount">
-                    {formatCurrency(payment.amount)}
+                  <strong className="payment-mobile-amount">
+                    {formatCurrency(record.amount)}
                   </strong>
-                </td>
+                </div>
 
-                <td>
-                  <div className="payment-actions">
-                    <button
-                      aria-label="Edit payment"
-                      onClick={() => openEditModal(payment)}
-                    >
-                      <Pencil size={15} />
-                    </button>
+                <div className="payment-mobile-meta">
+                  <span>{formatDate(getPaymentDate(record))}</span>
+                  <span>{record.method || "Cash"}</span>
+                  <span>{record.orderId ? `Order #${record.orderId}` : "General"}</span>
+                </div>
 
-                    <button
-                      className="delete"
-                      aria-label="Delete payment"
-                      onClick={() => deletePayment(payment)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
+                {record.notes && (
+                  <p className="payment-mobile-notes">{record.notes}</p>
+                )}
+
+                <div className="payment-mobile-actions">
+                  <button type="button" onClick={() => openEditModal(record)}>
+                    <Pencil size={14} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="payment-delete-btn"
+                    onClick={() => deletePayment(record)}
+                    disabled={deletingId !== null}
+                  >
+                    <Trash2 size={14} /> Delete
+                  </button>
+                </div>
+              </article>
             ))}
-          </tbody>
-        </table>
-
-        {filteredPayments.length === 0 && (
-          <div className="payments-empty">
-            <Receipt size={35} />
-            <h3>No payments found</h3>
-            <p>Try another search or record a new payment.</p>
           </div>
-        )}
-      </div>
-
-      <div className="payments-mobile-list">
-        {filteredPayments.map((payment) => (
-          <div className="payment-mobile-card" key={payment.id}>
-            <div className="payment-mobile-top">
-              <div className="payment-reference-icon">
-                <Receipt size={17} />
-              </div>
-
-              <div className="payment-mobile-customer">
-                <strong>{payment.customer}</strong>
-                <span>
-                  PAY-{String(payment.id).padStart(4, "0")}
-                </span>
-              </div>
-
-              <strong className="payment-amount">
-                {formatCurrency(payment.amount)}
-              </strong>
-            </div>
-
-            <div className="payment-mobile-details">
-              <span>
-                Order: {payment.orderId ? `#${payment.orderId}` : "General"}
-              </span>
-              <span>{payment.date}</span>
-              <span>{payment.method}</span>
-            </div>
-
-            <div className="payment-mobile-actions">
-              <button onClick={() => openEditModal(payment)}>
-                <Pencil size={15} />
-                Edit
-              </button>
-
-              <button
-                className="delete"
-                onClick={() => deletePayment(payment)}
-              >
-                <Trash2 size={15} />
-                Delete
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+        </>
+      )}
 
       {showModal && (
-        <div
-          className="payment-modal-overlay"
-          onClick={closeModal}
-        >
+        <div className="payment-modal-overlay" onClick={closeModal}>
           <div
             className="payment-modal"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="payment-modal-header">
               <div>
-                <h3>
-                  {editingId !== null ? "Edit Payment" : "Record Payment"}
-                </h3>
-                <p>Enter the payment information.</p>
+                <h3>{editingId !== null ? "Edit Payment" : "Record Payment"}</h3>
+                <p>Enter the payment details below.</p>
               </div>
 
               <button
@@ -600,51 +725,53 @@ function Payments() {
                 className="payment-close-btn"
                 onClick={closeModal}
                 disabled={saving}
+                aria-label="Close"
               >
                 <X size={21} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="payment-form-group">
-                <label>Customer *</label>
-                <select
-                  value={form.customerId}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      customerId: event.target.value,
-                      orderId: "",
-                    })
-                  }
-                  required
-                >
-                  <option value="">Select customer</option>
-                  {activeCustomers.map((customer) => (
-                    <option key={customer.id} value={customer.id}>
-                      {customer.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <div className="payment-form-grid">
+                <div className="payment-form-group">
+                  <label>Customer *</label>
+                  <select
+                    value={form.customerId}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        customerId: event.target.value,
+                        orderId: "",
+                      })
+                    }
+                    required
+                  >
+                    <option value="">Select customer</option>
+                    {customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="payment-form-group">
-                <label>Related Order</label>
-                <select
-                  value={form.orderId}
-                  onChange={(event) =>
-                    setForm({ ...form, orderId: event.target.value })
-                  }
-                  disabled={!form.customerId}
-                >
-                  <option value="">General payment</option>
-                  {customerOrders.map((order) => (
-                    <option key={order.id} value={order.id}>
-                      Order #{order.id} — Unpaid:{" "}
-                      {formatCurrency(order.unpaidAmount)}
-                    </option>
-                  ))}
-                </select>
+                <div className="payment-form-group">
+                  <label>Related Order</label>
+                  <select
+                    value={form.orderId}
+                    onChange={(event) =>
+                      setForm({ ...form, orderId: event.target.value })
+                    }
+                  >
+                    <option value="">General payment (no order)</option>
+                    {customerOrders.map((order) => (
+                      <option key={order.id} value={order.id}>
+                        Order #{order.id} — Remaining:{" "}
+                        {formatCurrency(remainingBalance(order))}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="payment-form-grid">
@@ -685,7 +812,7 @@ function Payments() {
                   }
                   required
                 >
-                  {methods.map((method) => (
+                  {paymentMethods.map((method) => (
                     <option key={method} value={method}>
                       {method}
                     </option>
@@ -697,7 +824,7 @@ function Payments() {
                 <label>Notes</label>
                 <textarea
                   rows="3"
-                  placeholder="Payment details..."
+                  placeholder="Payment details, receipt number..."
                   value={form.notes}
                   onChange={(event) =>
                     setForm({ ...form, notes: event.target.value })
@@ -720,11 +847,12 @@ function Payments() {
                   className="payment-save-btn"
                   disabled={saving}
                 >
+                  <Upload size={16} />
                   {saving
                     ? "Saving..."
                     : editingId !== null
-                      ? "Save Changes"
-                      : "Record Payment"}
+                    ? "Save Changes"
+                    : "Record Payment"}
                 </button>
               </div>
             </form>
@@ -734,5 +862,3 @@ function Payments() {
     </div>
   );
 }
-
-export default Payments;
