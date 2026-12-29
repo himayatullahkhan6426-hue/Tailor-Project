@@ -18,12 +18,6 @@ import {
   ClipboardList,
   Wallet,
   Settings as SettingsIcon,
-  Search,
-  Bell,
-  Menu,
-  X,
-  UserPlus,
-  PlusCircle,
   PackageCheck,
   CalendarDays,
   MoreHorizontal,
@@ -135,12 +129,14 @@ const getStatusColor = (status) => {
 const getGarmentNames = (items = []) => {
   if (!items.length) return "No garment details";
 
-  return items.map((item) => {
-    const name = item.garmentName || "Garment";
-    const quantity = Number(item.quantity) || 1;
+  return items
+    .map((item) => {
+      const name = item.garmentName || "Garment";
+      const quantity = Number(item.quantity) || 1;
 
-    return `${quantity} ${name}`;
-  }).join(", ");
+      return `${quantity} ${name}`;
+    })
+    .join(", ");
 };
 
 const statusConfig = [
@@ -526,14 +522,17 @@ function Dashboard() {
                 new CustomEvent("tailordesk:navigate", {
                   detail: {
                     page: "Customers",
-                    intent: { action: "add-customer", key: Date.now() },
+                    intent: {
+                      action: "add-customer",
+                      key: Date.now(),
+                    },
                   },
                 })
               )
             }
           >
             <span className="quick-icon purple">
-              <UserPlus size={21} />
+              <Users size={21} />
             </span>
             <span>Add Customer</span>
             <ChevronRight size={17} />
@@ -550,7 +549,7 @@ function Dashboard() {
             }
           >
             <span className="quick-icon blue">
-              <PlusCircle size={21} />
+              <ClipboardList size={21} />
             </span>
             <span>New Order</span>
             <ChevronRight size={17} />
@@ -681,7 +680,9 @@ function Dashboard() {
 
           <div className="delivery-list">
             {!dashboardData ? (
-              <div className="delivery-item">Loading deliveries...</div>
+              <div className="delivery-item">
+                Loading deliveries...
+              </div>
             ) : deliveries.length === 0 ? (
               <div className="delivery-item">
                 <div className="delivery-info">
@@ -890,13 +891,11 @@ function Dashboard() {
 // Main App
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navIntent, setNavIntent] = useState(null);
 
   function handleNavigation(label, intent = null) {
     setActivePage(label);
     setNavIntent(intent);
-    setMobileMenuOpen(false);
   }
 
   // Dashboard quick-action navigation
@@ -959,13 +958,6 @@ function App() {
     }
   }
 
-  const mobileMoreSelected = ![
-    "Dashboard",
-    "Customers",
-    "Orders",
-    "Payments",
-  ].includes(activePage);
-
   const pageDescriptions = {
     Dashboard: "Welcome back! Here's your business overview.",
     Customers: "Manage your customer information and profiles.",
@@ -978,6 +970,7 @@ function App() {
 
   return (
     <div className="app-shell">
+
       {/* Desktop Sidebar */}
       <aside className="sidebar">
         <div className="brand">
@@ -1032,86 +1025,16 @@ function App() {
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="mobile-overlay"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <aside
-            className="mobile-drawer"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="drawer-header">
-              <div className="brand">
-                <div className="brand-icon">
-                  <Scissors size={22} />
-                </div>
-
-                <div>
-                  <h2>Tailor Desk</h2>
-                  <span>MANAGEMENT SYSTEM</span>
-                </div>
-              </div>
-
-              <button
-                className="icon-button"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <div className="sidebar-label">MAIN MENU</div>
-
-            {navigation.map(({ label, icon: Icon }) => (
-              <button
-                key={label}
-                className={`nav-item ${
-                  activePage === label ? "active" : ""
-                }`}
-                onClick={() => handleNavigation(label)}
-              >
-                <Icon size={19} />
-                <span>{label}</span>
-              </button>
-            ))}
-
-            <button
-              className={`nav-item ${
-                activePage === "Settings" ? "active" : ""
-              }`}
-              onClick={() => handleNavigation("Settings")}
-            >
-              <SettingsIcon size={19} />
-              <span>Settings</span>
-            </button>
-
-            <div className="offline-card">
-              <WifiOff size={18} />
-              <div>
-                <strong>Offline Ready</strong>
-                <span>Your data is stored locally</span>
-              </div>
-            </div>
-          </aside>
-        </div>
-      )}
-
       {/* Main Content */}
       <main className="main-content">
         <header className="topbar">
           <div className="header-left">
-            <button
-              className="icon-button mobile-menu-button"
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu size={23} />
-            </button>
-
             <div>
               <h1>{activePage}</h1>
-              <p>{pageDescriptions[activePage] || pageDescriptions.Dashboard}</p>
+              <p>
+                {pageDescriptions[activePage] ||
+                  pageDescriptions.Dashboard}
+              </p>
             </div>
           </div>
 
@@ -1120,17 +1043,6 @@ function App() {
               <span className="online-dot"></span>
               Offline Ready
             </div>
-
-            <button className="icon-button search-button">
-              <Search size={20} />
-            </button>
-
-            <button className="icon-button notification-button">
-              <Bell size={20} />
-              <span className="notification-dot"></span>
-            </button>
-
-            <div className="profile-avatar">TD</div>
           </div>
         </header>
 
@@ -1142,33 +1054,40 @@ function App() {
       {/* Mobile Bottom Navigation */}
       <nav className="mobile-bottom-nav">
         {[
-          { label: "Home", icon: LayoutDashboard, page: "Dashboard" },
-          { label: "Customers", icon: Users, page: "Customers" },
-          { label: "Orders", icon: ClipboardList, page: "Orders" },
-          { label: "Payments", icon: Wallet, page: "Payments" },
-          { label: "More", icon: MoreHorizontal, page: "More" },
+          {
+            label: "Home",
+            icon: LayoutDashboard,
+            page: "Dashboard",
+          },
+          {
+            label: "Customers",
+            icon: Users,
+            page: "Customers",
+          },
+          {
+            label: "Orders",
+            icon: ClipboardList,
+            page: "Orders",
+          },
+          {
+            label: "Settings",
+            icon: SettingsIcon,
+            page: "Settings",
+          },
         ].map(({ label, icon: Icon, page }) => (
           <button
             key={label}
             className={`bottom-nav-item ${
-              activePage === page ||
-              (page === "More" && mobileMoreSelected)
-                ? "selected"
-                : ""
+              activePage === page ? "selected" : ""
             }`}
-            onClick={() => {
-              if (page === "More") {
-                setMobileMenuOpen(true);
-              } else {
-                handleNavigation(page);
-              }
-            }}
+            onClick={() => handleNavigation(page)}
           >
             <Icon size={21} />
             <span>{label}</span>
           </button>
         ))}
       </nav>
+
     </div>
   );
 }
