@@ -1,8 +1,15 @@
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+/* Self-hosted Inter (variable, latin) so the app works with zero network */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./assets/fonts/inter-latin-var.woff2") format("woff2");
+}
 
 :root {
-  font-family: "Inter", sans-serif;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   color: #25243a;
   background: #f7f7fb;
   font-synthesis: none;
