@@ -25,24 +25,34 @@
 
 .customer-add-btn,
 .customer-save-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: none;
   border-radius: 9px;
-  padding: 12px 17px;
+  padding: 12px 18px;
   background: #7653d6;
   color: white;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.customer-add-btn:hover,
+.customer-save-btn:hover {
+  background: #6341c2;
+}
+
+.customer-add-btn {
+  margin-left: auto;
 }
 
 .customer-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 15px;
+  display: block;
   margin-bottom: 23px;
 }
 
@@ -53,13 +63,13 @@
   background: white;
   border: 1px solid #edf0f5;
   border-radius: 12px;
-  padding: 17px;
-  grid-column: span 1;
+  padding: 17px 20px;
 }
 
 .customer-stat-icon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 43px;
   height: 43px;
   border-radius: 11px;
@@ -67,7 +77,7 @@
   color: #7653d6;
 }
 
-.customer-stat-card span {
+.customer-stat-card > div > span {
   color: #7b8495;
   font-size: 12px;
 }
@@ -343,18 +353,13 @@
   }
 
   .customer-add-btn {
-    padding: 11px;
-  }
-
-  .customer-add-btn span {
-    display: none;
-  }
-
-  .customer-stats {
-    grid-template-columns: 1fr;
+    padding: 10px 13px;
+    font-size: 13px;
+    gap: 6px;
   }
 
   .customer-stat-card {
+    gap: 11px;
     padding: 14px;
   }
 

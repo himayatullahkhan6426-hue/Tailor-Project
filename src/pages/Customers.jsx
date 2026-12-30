@@ -176,29 +176,125 @@ export default function Customers({ initialAction = null, onIntentHandled } = {}
     setError("");
   }
 
+  const customerModal = showForm && (
+    <div className="customer-modal-overlay">
+      <div className="customer-modal">
+        <div className="customer-modal-header">
+          <div>
+            <h2>
+              {editingId !== null
+                ? "Edit Customer"
+                : "Add New Customer"}
+            </h2>
+
+            <p>Enter the customer's details below.</p>
+          </div>
+
+          <button
+            className="customer-close-btn"
+            onClick={closeForm}
+            aria-label="Close form"
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <label>
+            Customer Name *
+            <input
+              type="text"
+              placeholder="Enter full name"
+              value={form.name}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  name: e.target.value,
+                })
+              }
+              required
+            />
+          </label>
+
+          <label>
+            Phone Number *
+            <input
+              type="tel"
+              placeholder="03XX XXXXXXX"
+              value={form.phone}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  phone: e.target.value,
+                })
+              }
+              required
+            />
+          </label>
+
+          <label>
+            Address
+            <input
+              type="text"
+              placeholder="Enter address or area"
+              value={form.address}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  address: e.target.value,
+                })
+              }
+            />
+          </label>
+
+          {error && (
+            <p className="customer-form-error">
+              {error}
+            </p>
+          )}
+
+          <div className="customer-form-actions">
+            <button
+              type="button"
+              className="customer-cancel-btn"
+              onClick={closeForm}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="customer-save-btn"
+              disabled={saving}
+            >
+              {saving
+                ? "Saving..."
+                : editingId !== null
+                  ? "Update Customer"
+                  : "Save Customer"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
   if (selectedCustomerId !== null) {
     return (
-      <CustomerProfile
-        customerId={selectedCustomerId}
-        onBack={() => setSelectedCustomerId(null)}
-        onEdit={(customer) => openEditForm(customer)}
-      />
+      <>
+        <CustomerProfile
+          customerId={selectedCustomerId}
+          onBack={() => setSelectedCustomerId(null)}
+          onEdit={(customer) => openEditForm(customer)}
+        />
+        {customerModal}
+      </>
     );
   }
 
   return (
     <div className="customers-page">
-      <div className="customers-heading">
-        <div>
-          <h1>Customers</h1>
-          <p>Manage your customers and their complete profiles.</p>
-        </div>
-
-        <button className="customer-add-btn" onClick={openAddForm}>
-          <Plus size={19} />
-          <span>Add Customer</span>
-        </button>
-      </div>
 
       <div className="customer-stats">
         <div className="customer-stat-card">
@@ -210,6 +306,12 @@ export default function Customers({ initialAction = null, onIntentHandled } = {}
             <span>Total Customers</span>
             <h2>{customers.length}</h2>
           </div>
+
+          <button className="customer-add-btn" onClick={openAddForm}>
+            <Plus size={19} />
+            <span>Add Customer</span>
+          </button>
+
         </div>
       </div>
 
@@ -338,109 +440,7 @@ export default function Customers({ initialAction = null, onIntentHandled } = {}
         )}
       </div>
 
-      {showForm && (
-        <div className="customer-modal-overlay">
-          <div className="customer-modal">
-            <div className="customer-modal-header">
-              <div>
-                <h2>
-                  {editingId !== null
-                    ? "Edit Customer"
-                    : "Add New Customer"}
-                </h2>
-
-                <p>Enter the customer's details below.</p>
-              </div>
-
-              <button
-                className="customer-close-btn"
-                onClick={closeForm}
-                aria-label="Close form"
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <label>
-                Customer Name *
-                <input
-                  type="text"
-                  placeholder="Enter full name"
-                  value={form.name}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      name: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Phone Number *
-                <input
-                  type="tel"
-                  placeholder="03XX XXXXXXX"
-                  value={form.phone}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      phone: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Address
-                <input
-                  type="text"
-                  placeholder="Enter address or area"
-                  value={form.address}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      address: e.target.value,
-                    })
-                  }
-                />
-              </label>
-
-              {error && (
-                <p className="customer-form-error">
-                  {error}
-                </p>
-              )}
-
-              <div className="customer-form-actions">
-                <button
-                  type="button"
-                  className="customer-cancel-btn"
-                  onClick={closeForm}
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="customer-save-btn"
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingId !== null
-                      ? "Update Customer"
-                      : "Save Customer"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {customerModal}
     </div>
   );
 }

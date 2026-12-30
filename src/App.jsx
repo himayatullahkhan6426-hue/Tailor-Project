@@ -63,34 +63,27 @@ const getToday = () => {
     .slice(0, 10);
 };
 
-const getWeekStart = () => {
-  const today = new Date(`${getToday()}T00:00:00`);
-  const day = today.getDay();
-  const difference = day === 0 ? 6 : day - 1;
+const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
-  today.setDate(today.getDate() - difference);
-
-  const offset = today.getTimezoneOffset();
-
-  return new Date(today.getTime() - offset * 60000)
-    .toISOString()
-    .slice(0, 10);
-};
+const getCurrentMonth = () => getToday().slice(0, 7);
 
 const isWithinPeriod = (date, period) => {
-  if (!date) return false;
+  if (!date || !period) return false;
 
-  const value = String(date).slice(0, 10);
-  const today = getToday();
-
-  if (period === "all") return true;
-  if (period === "today") return value === today;
-
-  if (period === "week") {
-    return value >= getWeekStart() && value <= today;
-  }
-
-  return value.slice(0, 7) === today.slice(0, 7);
+  return String(date).slice(0, 7) === period;
 };
 
 const getDeliveryLabel = (dateValue) => {
@@ -146,6 +139,11 @@ const statusConfig = [
     icon: CheckCircle,
   },
   {
+    label: "Ready",
+    color: "ready",
+    icon: CheckCircle,
+  },
+  {
     label: "In Progress",
     color: "progress",
     icon: Clock,
@@ -156,11 +154,6 @@ const statusConfig = [
     icon: AlertCircle,
   },
   {
-    label: "Ready",
-    color: "ready",
-    icon: CheckCircle,
-  },
-  {
     label: "Cancelled",
     color: "pending",
     icon: AlertCircle,
@@ -169,7 +162,7 @@ const statusConfig = [
 
 // Dashboard
 function Dashboard() {
-  const [period, setPeriod] = useState("month");
+  const [period, setPeriod] = useState(getCurrentMonth);
 
   const dashboardData = useLiveQuery(async () => {
     const [customers, orders, payments, orderItems] =
@@ -201,7 +194,7 @@ function Dashboard() {
       paymentsByOrder.set(
         orderId,
         (paymentsByOrder.get(orderId) || 0) +
-          Number(payment.amount || 0)
+        Number(payment.amount || 0)
       );
     });
 
@@ -224,9 +217,9 @@ function Dashboard() {
         const unpaid = Number.isFinite(Number(order.unpaidAmount))
           ? Number(order.unpaidAmount)
           : Math.max(
-              0,
-              Number(order.totalAmount || 0) - paid
-            );
+            0,
+            Number(order.totalAmount || 0) - paid
+          );
 
         return total + Math.max(0, unpaid);
       }, 0);
@@ -300,6 +293,36 @@ function Dashboard() {
     };
   }, []);
 
+  const [selectedYear, selectedMonth] = period.split("-");
+
+  const yearOptions = useMemo(() => {
+    const currentYear = Number(getCurrentMonth().slice(0, 4));
+    const years = new Set();
+
+    for (let y = currentYear - 1; y <= currentYear + 5; y += 1) {
+      years.add(y);
+    }
+
+    const collectYear = (dateValue) => {
+      if (!dateValue) return;
+      const match = String(dateValue).match(/^(\d{4})-\d{2}/);
+      if (match) {
+        years.add(Number(match[1]));
+      }
+    };
+
+    (dashboardData?.orders || []).forEach((order) => {
+      collectYear(order.orderDate || order.createdAt);
+      collectYear(order.deliveryDate);
+    });
+
+    (dashboardData?.payments || []).forEach((payment) => {
+      collectYear(payment.paymentDate || payment.date);
+    });
+
+    return Array.from(years).sort((a, b) => a - b);
+  }, [dashboardData]);
+
   // Reports calculations
   const report = useMemo(() => {
     const orders = dashboardData?.orders || [];
@@ -341,7 +364,7 @@ function Dashboard() {
       paymentsByOrder.set(
         orderId,
         (paymentsByOrder.get(orderId) || 0) +
-          Number(payment.amount || 0)
+        Number(payment.amount || 0)
       );
     });
 
@@ -351,7 +374,7 @@ function Dashboard() {
         .map((payment) => Number(payment.orderId))
     );
 
-    const totalUnpaid = orders
+    const totalUnpaid = selectedOrders
       .filter(
         (order) =>
           String(order.status || "").toLowerCase() !== "cancelled"
@@ -421,6 +444,9 @@ function Dashboard() {
     };
   }, [dashboardData, period]);
 
+  const selectedMonthLabel =
+    `${monthNames[Number(selectedMonth) - 1] || ""} ${selectedYear}`.trim();
+
   const stats = dashboardData?.stats;
   const recentOrders = dashboardData?.recentOrders || [];
   const deliveries = dashboardData?.upcomingDeliveries || [];
@@ -458,25 +484,6 @@ function Dashboard() {
 
   return (
     <>
-      <div className="welcome-section">
-        <div>
-          <h2>Business Overview</h2>
-          <p>
-            Here is what's happening in your tailoring business.
-          </p>
-        </div>
-
-        <div className="date-label">
-          <CalendarDays size={17} />
-          <span>
-            {new Date().toLocaleDateString("en-GB", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })}
-          </span>
-        </div>
-      </div>
 
       {/* Dashboard Statistics */}
       <section className="stats-grid">
@@ -503,58 +510,6 @@ function Dashboard() {
             </div>
           )
         )}
-      </section>
-
-      {/* Quick Actions */}
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <h2>Quick Actions</h2>
-            <p>Common tasks at your fingertips.</p>
-          </div>
-        </div>
-
-        <div className="quick-actions">
-          <button
-            className="quick-action"
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("tailordesk:navigate", {
-                  detail: {
-                    page: "Customers",
-                    intent: {
-                      action: "add-customer",
-                      key: Date.now(),
-                    },
-                  },
-                })
-              )
-            }
-          >
-            <span className="quick-icon purple">
-              <Users size={21} />
-            </span>
-            <span>Add Customer</span>
-            <ChevronRight size={17} />
-          </button>
-
-          <button
-            className="quick-action"
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("tailordesk:navigate", {
-                  detail: "Orders",
-                })
-              )
-            }
-          >
-            <span className="quick-icon blue">
-              <ClipboardList size={21} />
-            </span>
-            <span>New Order</span>
-            <ChevronRight size={17} />
-          </button>
-        </div>
       </section>
 
       {/* Recent Orders and Upcoming Deliveries */}
@@ -708,11 +663,10 @@ function Dashboard() {
                   </div>
 
                   <span
-                    className={`delivery-day ${
-                      getDeliveryLabel(delivery.deliveryDate) === "Today"
-                        ? "today"
-                        : ""
-                    }`}
+                    className={`delivery-day ${getDeliveryLabel(delivery.deliveryDate) === "Today"
+                      ? "today"
+                      : ""
+                      }`}
                   >
                     {getDeliveryLabel(delivery.deliveryDate)}
                   </span>
@@ -747,13 +701,36 @@ function Dashboard() {
           <div className="reports-period">
             <CalendarDays size={17} />
             <select
-              value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              aria-label="Select month"
+              value={selectedMonth}
+              onChange={(event) =>
+                setPeriod(`${selectedYear}-${event.target.value}`)
+              }
             >
-              <option value="today">Today</option>
-              <option value="week">This Week</option>
-              <option value="month">This Month</option>
-              <option value="all">All Time</option>
+              {monthNames.map((name, index) => (
+                <option
+                  key={name}
+                  value={String(index + 1).padStart(2, "0")}
+                >
+                  {name}
+                </option>
+              ))}
+            </select>
+
+            <span className="reports-period-divider" />
+
+            <select
+              aria-label="Select year"
+              value={selectedYear}
+              onChange={(event) =>
+                setPeriod(`${event.target.value}-${selectedMonth}`)
+              }
+            >
+              {yearOptions.map((year) => (
+                <option key={year} value={String(year)}>
+                  {year}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -771,7 +748,7 @@ function Dashboard() {
                 </div>
                 <span>Total Orders</span>
                 <h3>{report.totalOrders}</h3>
-                <small>Selected period</small>
+                <small>{selectedMonthLabel}</small>
               </div>
 
               <div className="report-stat-card">
@@ -780,7 +757,7 @@ function Dashboard() {
                 </div>
                 <span>Payments Collected</span>
                 <h3>{formatCurrency(report.collected)}</h3>
-                <small>Selected period</small>
+                <small>{selectedMonthLabel}</small>
               </div>
 
               <div className="report-stat-card">
@@ -789,7 +766,7 @@ function Dashboard() {
                 </div>
                 <span>Customers</span>
                 <h3>{report.customerCount}</h3>
-                <small>With orders in selected period</small>
+                <small>With orders in {selectedMonthLabel}</small>
               </div>
 
               <div className="report-stat-card">
@@ -798,7 +775,7 @@ function Dashboard() {
                 </div>
                 <span>Total Unpaid</span>
                 <h3>{formatCurrency(report.totalUnpaid)}</h3>
-                <small>Current balance across all orders</small>
+                <small>Unpaid balance for {selectedMonthLabel}</small>
               </div>
             </div>
 
@@ -807,7 +784,7 @@ function Dashboard() {
                 <div className="reports-panel-heading">
                   <div>
                     <h3>Order Status Overview</h3>
-                    <p>Orders grouped by their current status.</p>
+                    <p>Orders in {selectedMonthLabel} grouped by status.</p>
                   </div>
                 </div>
 
@@ -850,7 +827,7 @@ function Dashboard() {
                 <div className="reports-panel-heading">
                   <div>
                     <h3>Financial Summary</h3>
-                    <p>Overview of payments and unpaid amounts.</p>
+                    <p>Payments and unpaid balance for {selectedMonthLabel}.</p>
                   </div>
                 </div>
 
@@ -990,9 +967,8 @@ function App() {
           {navigation.map(({ label, icon: Icon }) => (
             <button
               key={label}
-              className={`nav-item ${
-                activePage === label ? "active" : ""
-              }`}
+              className={`nav-item ${activePage === label ? "active" : ""
+                }`}
               onClick={() => handleNavigation(label)}
             >
               <Icon size={19} />
@@ -1003,9 +979,8 @@ function App() {
 
         <div className="sidebar-bottom">
           <button
-            className={`nav-item ${
-              activePage === "Settings" ? "active" : ""
-            }`}
+            className={`nav-item ${activePage === "Settings" ? "active" : ""
+              }`}
             onClick={() => handleNavigation("Settings")}
           >
             <SettingsIcon size={19} />
@@ -1039,9 +1014,15 @@ function App() {
           </div>
 
           <div className="header-actions">
-            <div className="offline-status">
-              <span className="online-dot"></span>
-              Offline Ready
+            <div className="date-label">
+              <CalendarDays size={17} />
+              <span>
+                {new Date().toLocaleDateString("en-GB", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </span>
             </div>
           </div>
         </header>
@@ -1077,9 +1058,8 @@ function App() {
         ].map(({ label, icon: Icon, page }) => (
           <button
             key={label}
-            className={`bottom-nav-item ${
-              activePage === page ? "selected" : ""
-            }`}
+            className={`bottom-nav-item ${activePage === page ? "selected" : ""
+              }`}
             onClick={() => handleNavigation(page)}
           >
             <Icon size={21} />

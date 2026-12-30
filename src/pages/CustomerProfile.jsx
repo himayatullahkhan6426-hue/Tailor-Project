@@ -4,11 +4,12 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   ArrowLeft, Phone, MapPin, Ruler, Plus, ShoppingBag,
   CreditCard, Wallet, CalendarDays, X, Save, Shirt,
-  Pencil, Trash2, Receipt,
+  Pencil, Trash2, Minus,
 } from "lucide-react";
 
 import db from "../database/localDb";
 import "../styles/CustomerProfile.css";
+import "../styles/Orders.css";
 
 const defaultMeasurementFields = {
   "Shalwar Kameez": ["Chest", "Waist", "Hip", "Shoulder", "Sleeve", "Shirt Length", "Trouser Length", "Thigh", "Bottom"],
@@ -21,7 +22,21 @@ const defaultMeasurementFields = {
 };
 
 const fallbackFields = ["Chest", "Waist", "Hip", "Shoulder", "Sleeve", "Length"];
-const paymentMethods = ["Cash", "Bank Transfer", "Easypaisa", "JazzCash"];
+const orderStatuses = ["Pending", "In Progress", "Ready", "Delivered"];
+
+function getToday() {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+}
+
+function getOrderTotal(items) {
+  return (items || []).reduce(
+    (sum, item) =>
+      sum + Number(item.quantity || 0) * Number(item.price || 0),
+    0
+  );
+}
 
 function getTemplateFields(template, garmentName) {
   const templateFields = template?.fields || template?.measurements;
@@ -53,12 +68,6 @@ function formatDate(value) {
     month: "short",
     year: "numeric",
   });
-}
-
-function getToday() {
-  const date = new Date();
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
 }
 
 function getPaymentDate(payment) {
@@ -107,22 +116,19 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
   const [saving, setSaving] = useState(false);
   const [deletingProfileId, setDeletingProfileId] = useState(null);
 
-  // Payment states
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [editingPaymentId, setEditingPaymentId] = useState(null);
-  const [editingLegacyOrderId, setEditingLegacyOrderId] = useState(null);
-  const [savingPayment, setSavingPayment] = useState(false);
-  const [deletingPaymentId, setDeletingPaymentId] = useState(null);
-
-  const emptyPaymentForm = {
-    orderId: "",
-    date: getToday(),
-    amount: "",
-    method: "Cash",
+  // Order states
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderForm, setOrderForm] = useState({
+    phone: "",
+    orderDate: getToday(),
+    deliveryDate: "",
+    status: "Pending",
+    items: [{ garmentTypeId: "", quantity: 1, price: "" }],
+    advance: "0",
+    paymentMethod: "Cash",
     notes: "",
-  };
-
-  const [paymentForm, setPaymentForm] = useState(emptyPaymentForm);
+  });
 
   const customer = data?.customer;
   const garments = data?.garments || [];
@@ -244,10 +250,6 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
     return Array.from(map.values());
   }, [measurements, garments]);
 
-  const availablePaymentOrders = orders.filter(
-    (order) => order.status !== "Cancelled"
-  );
-
   // ---------------- MEASUREMENTS ----------------
 
   function openMeasurementForm(profile = null, preferredGarmentId = "") {
@@ -340,249 +342,177 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
     }
   }
 
-  // ---------------- PAYMENTS ----------------
+  // ---------------- ORDERS ----------------
 
-  function openAddPayment() {
-    setEditingPaymentId(null);
-    setEditingLegacyOrderId(null);
-    setPaymentForm({ ...emptyPaymentForm, date: getToday() });
-    setShowPaymentForm(true);
+  function openNewOrderModal() {
+    if (!customer) return;
+    if (!activeGarments.length) {
+      window.alert("Please add at least one garment first.");
+      return;
+    }
+
+    setOrderForm({
+      phone: customer.phone || customer.phoneNumber || "",
+      orderDate: getToday(),
+      deliveryDate: "",
+      status: "Pending",
+      items: [
+        {
+          garmentTypeId: String(activeGarments[0].id),
+          quantity: 1,
+          price: "",
+        },
+      ],
+      advance: "0",
+      paymentMethod: "Cash",
+      notes: "",
+    });
+    setShowOrderModal(true);
   }
 
-  function openEditPayment(payment) {
-    setEditingPaymentId(payment.legacy ? null : payment.id);
-    setEditingLegacyOrderId(payment.legacy ? Number(payment.orderId) : null);
+  function closeOrderModal() {
+    if (savingOrder) return;
+    setShowOrderModal(false);
+  }
 
-    setPaymentForm({
-      orderId: payment.orderId ? String(payment.orderId) : "",
-      date: getPaymentDate(payment) || getToday(),
-      amount: String(payment.amount || ""),
-      method: payment.method || "Cash",
-      notes: payment.notes || "",
+  function updateOrderItem(index, field, value) {
+    setOrderForm((previous) => ({
+      ...previous,
+      items: previous.items.map((item, i) =>
+        i === index ? { ...item, [field]: value } : item
+      ),
+    }));
+  }
+
+  function addOrderItem() {
+    setOrderForm((previous) => ({
+      ...previous,
+      items: [
+        ...previous.items,
+        {
+          garmentTypeId: String(activeGarments[0]?.id || ""),
+          quantity: 1,
+          price: "",
+        },
+      ],
+    }));
+  }
+
+  function removeOrderItem(index) {
+    setOrderForm((previous) => ({
+      ...previous,
+      items:
+        previous.items.length === 1
+          ? previous.items
+          : previous.items.filter((_, i) => i !== index),
+    }));
+  }
+
+  async function saveNewOrder(e) {
+    e.preventDefault();
+    if (!customer || savingOrder) return;
+
+    if (!orderForm.deliveryDate) {
+      window.alert("Please select a delivery date.");
+      return;
+    }
+
+    if (
+      orderForm.items.length === 0 ||
+      !orderForm.items.every(
+        (item) =>
+          item.garmentTypeId &&
+          Number(item.quantity) > 0 &&
+          item.price !== "" &&
+          Number(item.price) >= 0
+      )
+    ) {
+      window.alert("Please enter valid garment quantities and prices.");
+      return;
+    }
+
+    const preparedItems = orderForm.items.map((item) => {
+      const garment = garments.find(
+        (g) => String(g.id) === String(item.garmentTypeId)
+      );
+
+      return {
+        garmentTypeId: garment.id,
+        garmentName: garment.name,
+        quantity: Number(item.quantity),
+        price: Number(item.price),
+      };
     });
 
-    setShowPaymentForm(true);
-  }
+    const total = getOrderTotal(preparedItems);
+    const enteredAdvance = Number(orderForm.advance || 0);
 
-  function closePaymentForm() {
-    if (savingPayment) return;
-    setShowPaymentForm(false);
-    setEditingPaymentId(null);
-    setEditingLegacyOrderId(null);
-    setPaymentForm(emptyPaymentForm);
-  }
-
-  async function ensureLegacyAdvance(orderId) {
-    if (!orderId) return;
-
-    const id = Number(orderId);
-    const order = await db.orders.get(id);
-    if (!order) return;
-
-    const existing = await db.payments.where("orderId").equals(id).toArray();
-
-    if (existing.length === 0 && Number(order.advance || 0) > 0) {
-      await db.payments.add({
-        customerId: order.customerId,
-        customerName: order.customerName || customer?.name || "",
-        customer: order.customerName || customer?.name || "",
-        orderId: id,
-        amount: Number(order.advance),
-        method: "Cash",
-        paymentDate: order.orderDate || getToday(),
-        date: order.orderDate || getToday(),
-        notes: "Previously recorded advance payment",
-        createdAt: new Date().toISOString(),
-      });
-    }
-  }
-
-  async function recalculateOrderBalance(orderId) {
-    if (!orderId) return;
-
-    const id = Number(orderId);
-    const order = await db.orders.get(id);
-    if (!order) return;
-
-    const orderPayments = await db.payments.where("orderId").equals(id).toArray();
-
-    const paidAmount = orderPayments.reduce(
-      (sum, payment) => sum + Number(payment.amount || 0),
-      0
-    );
-
-    await db.orders.update(id, {
-      advance: paidAmount,
-      unpaidAmount: Math.max(0, Number(order.totalAmount || 0) - paidAmount),
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
-  async function savePayment(event) {
-    event.preventDefault();
-    if (savingPayment) return;
-
-    const amount = Number(paymentForm.amount);
-    const orderId = paymentForm.orderId ? Number(paymentForm.orderId) : null;
-
-    if (!paymentForm.date || !Number.isFinite(amount) || amount <= 0) {
-      window.alert("Please enter a valid amount and payment date.");
+    if (
+      !Number.isFinite(enteredAdvance) ||
+      enteredAdvance < 0 ||
+      enteredAdvance > total
+    ) {
+      window.alert("Advance payment cannot be negative or greater than the order total.");
       return;
     }
-
-    const selectedOrder = orderId
-      ? orders.find((order) => Number(order.id) === orderId)
-      : null;
-
-    if (orderId && !selectedOrder) {
-      window.alert("Please select a valid order.");
-      return;
-    }
-
-    if (orderId && Number(selectedOrder.customerId) !== Number(customer.id)) {
-      window.alert("This order does not belong to this customer.");
-      return;
-    }
-
-    setSavingPayment(true);
 
     try {
-      await db.transaction("rw", db.payments, db.orders, async () => {
-        let actualEditingId = editingPaymentId;
-        const oldOrderId = editingPaymentId !== null
-          ? Number((await db.payments.get(editingPaymentId))?.orderId || 0) || null
-          : editingLegacyOrderId;
+      setSavingOrder(true);
 
-        // Convert a legacy advance into a real payment record before editing it.
-        if (oldOrderId) {
-          await ensureLegacyAdvance(oldOrderId);
+      await db.transaction(
+        "rw",
+        db.orders,
+        db.orderItems,
+        db.payments,
+        async () => {
+          const now = new Date().toISOString();
 
-          if (editingLegacyOrderId) {
-            const oldRecords = await db.payments
-              .where("orderId")
-              .equals(Number(editingLegacyOrderId))
-              .toArray();
-
-            actualEditingId = oldRecords[0]?.id ?? null;
-          }
-        }
-
-        if (orderId && orderId !== oldOrderId) {
-          await ensureLegacyAdvance(orderId);
-        }
-
-        if (orderId) {
-          const targetPayments = await db.payments
-            .where("orderId")
-            .equals(orderId)
-            .toArray();
-
-          const alreadyPaid = targetPayments.reduce((sum, payment) => {
-            if (actualEditingId !== null && Number(payment.id) === Number(actualEditingId)) {
-              return sum;
-            }
-            return sum + Number(payment.amount || 0);
-          }, 0);
-
-          const totalAmount = Number(selectedOrder.totalAmount || 0);
-
-          if (alreadyPaid + amount > totalAmount) {
-            throw new Error(
-              `Payment exceeds the remaining order balance. Remaining balance: ${formatCurrency(Math.max(0, totalAmount - alreadyPaid))}`
-            );
-          }
-        }
-
-        const paymentData = {
-          customerId: customer.id,
-          customerName: customer.name,
-          customer: customer.name,
-          orderId,
-          amount,
-          method: paymentForm.method,
-          paymentDate: paymentForm.date,
-          date: paymentForm.date,
-          notes: paymentForm.notes.trim(),
-          updatedAt: new Date().toISOString(),
-        };
-
-        if (actualEditingId !== null) {
-          await db.payments.update(actualEditingId, paymentData);
-        } else {
-          await db.payments.add({
-            ...paymentData,
-            createdAt: new Date().toISOString(),
+          const orderId = await db.orders.add({
+            customerId: customer.id,
+            customerName: customer.name,
+            phone: orderForm.phone,
+            orderDate: orderForm.orderDate,
+            deliveryDate: orderForm.deliveryDate,
+            status: orderForm.status,
+            totalAmount: total,
+            advance: enteredAdvance,
+            unpaidAmount: total - enteredAdvance,
+            notes: orderForm.notes.trim(),
+            createdAt: now,
+            updatedAt: now,
           });
-        }
 
-        if (oldOrderId) {
-          await recalculateOrderBalance(oldOrderId);
-        }
+          await db.orderItems.bulkAdd(
+            preparedItems.map((item) => ({
+              ...item,
+              orderId,
+            }))
+          );
 
-        if (orderId && orderId !== oldOrderId) {
-          await recalculateOrderBalance(orderId);
-        } else if (orderId) {
-          await recalculateOrderBalance(orderId);
-        }
-      });
-
-      closePaymentForm();
-    } catch (error) {
-      window.alert(error.message || "Unable to save payment.");
-    } finally {
-      setSavingPayment(false);
-    }
-  }
-
-  async function deletePayment(payment) {
-    if (deletingPaymentId !== null) return;
-
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this payment record? The related order balance will be updated."
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setDeletingPaymentId(payment.id);
-
-      await db.transaction("rw", db.payments, db.orders, async () => {
-        const orderId = payment.orderId ? Number(payment.orderId) : null;
-
-        if (orderId) {
-          await ensureLegacyAdvance(orderId);
-        }
-
-        if (payment.legacy) {
-          const legacyRecords = await db.payments
-            .where("orderId")
-            .equals(Number(payment.orderId))
-            .toArray();
-
-          for (const record of legacyRecords) {
-            await db.payments.delete(record.id);
-          }
-
-          await db.orders.update(Number(payment.orderId), {
-            advance: 0,
-            unpaidAmount: Number(
-              (await db.orders.get(Number(payment.orderId)))?.totalAmount || 0
-            ),
-            updatedAt: new Date().toISOString(),
-          });
-        } else {
-          await db.payments.delete(payment.id);
-
-          if (orderId) {
-            await recalculateOrderBalance(orderId);
+          if (enteredAdvance > 0) {
+            await db.payments.add({
+              customerId: customer.id,
+              customerName: customer.name,
+              customer: customer.name,
+              orderId,
+              amount: enteredAdvance,
+              method: orderForm.paymentMethod,
+              paymentDate: now.slice(0, 10),
+              date: now.slice(0, 10),
+              notes: `Advance payment for order #${orderId}`,
+              createdAt: now,
+              updatedAt: now,
+            });
           }
         }
-      });
+      );
+
+      setShowOrderModal(false);
     } catch (error) {
-      console.error("Delete payment error:", error);
-      window.alert(error.message || "Unable to delete payment.");
+      console.error("Order save error:", error);
+      window.alert(error.message || "Unable to save order. Please try again.");
     } finally {
-      setDeletingPaymentId(null);
+      setSavingOrder(false);
     }
   }
 
@@ -746,6 +676,15 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
             <h2><ShoppingBag size={20} /> Order History</h2>
             <p>All orders placed by this customer.</p>
           </div>
+
+          <button
+            className="profile-primary-btn"
+            onClick={openNewOrderModal}
+            disabled={!activeGarments.length}
+            title={!activeGarments.length ? "Add a garment from Settings first" : ""}
+          >
+            <Plus size={18} /> New Order
+          </button>
         </div>
 
         {orders.length === 0 ? (
@@ -794,97 +733,6 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
-
-      {/* PAYMENT HISTORY */}
-      <section className="profile-section">
-        <div className="profile-section-heading">
-          <div>
-            <h2><CreditCard size={20} /> Payment History</h2>
-            <p>Manage all payments received from this customer.</p>
-          </div>
-
-          <button className="profile-primary-btn" onClick={openAddPayment}>
-            <Plus size={18} /> Record Payment
-          </button>
-        </div>
-
-        {paymentRecords.length === 0 ? (
-          <div className="profile-empty">
-            <Wallet size={30} />
-            <h3>No payments recorded</h3>
-            <p>Use Record Payment to add the customer's first payment.</p>
-          </div>
-        ) : (
-          <>
-            <div className="profile-payment-summary">
-              <div>
-                <span>Total Collected</span>
-                <strong>{formatCurrency(financials.totalPaid)}</strong>
-              </div>
-              <div>
-                <span>Total Unpaid</span>
-                <strong>{formatCurrency(financials.totalUnpaid)}</strong>
-              </div>
-              <div>
-                <span>Transactions</span>
-                <strong>{paymentRecords.length}</strong>
-              </div>
-            </div>
-
-            <div className="profile-table-wrapper">
-              <table className="profile-table">
-                <thead>
-                  <tr>
-                    <th>Payment</th>
-                    <th>Date</th>
-                    <th>Order</th>
-                    <th>Amount</th>
-                    <th>Method</th>
-                    <th>Notes</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paymentRecords.map((payment) => (
-                    <tr key={payment.id}>
-                      <td>
-                        {payment.legacy
-                          ? `Advance — Order #${payment.orderId}`
-                          : `PAY-${String(payment.id).padStart(4, "0")}`}
-                      </td>
-                      <td>{formatDate(getPaymentDate(payment))}</td>
-                      <td>{payment.orderId ? `#${payment.orderId}` : "General Payment"}</td>
-                      <td><strong>{formatCurrency(payment.amount)}</strong></td>
-                      <td>{payment.method || "—"}</td>
-                      <td>{payment.notes || "—"}</td>
-                      <td>
-                        <div className="profile-record-actions">
-                          <button
-                            type="button"
-                            className="profile-record-edit-btn"
-                            onClick={() => openEditPayment(payment)}
-                          >
-                            <Pencil size={14} /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="profile-record-delete-btn"
-                            onClick={() => deletePayment(payment)}
-                            disabled={deletingPaymentId !== null}
-                          >
-                            <Trash2 size={14} />
-                            {deletingPaymentId === payment.id ? "Deleting..." : "Delete"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
         )}
       </section>
 
@@ -969,102 +817,249 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
         </div>
       )}
 
-      {/* PAYMENT MODAL */}
-      {showPaymentForm && (
-        <div className="profile-modal-overlay" onClick={closePaymentForm}>
-          <div className="profile-modal profile-payment-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="profile-modal-heading">
+      {/* NEW ORDER MODAL */}
+      {showOrderModal && (
+        <div className="order-modal-overlay" onClick={closeOrderModal}>
+          <div className="order-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="order-modal-header">
               <div>
-                <h2>{editingPaymentId !== null || editingLegacyOrderId ? "Edit Payment" : "Record Payment"}</h2>
-                <p>Payment for {customer.name}</p>
+                <h3>Create New Order</h3>
+                <p>Enter garment details for {customer.name}.</p>
               </div>
-              <button type="button" onClick={closePaymentForm} disabled={savingPayment} aria-label="Close">
+
+              <button
+                className="order-close-btn"
+                type="button"
+                onClick={closeOrderModal}
+                disabled={savingOrder}
+                aria-label="Close"
+              >
                 <X size={21} />
               </button>
             </div>
 
-            <form onSubmit={savePayment}>
-              <label className="profile-form-label">
-                Customer
-                <input value={customer.name} disabled />
-              </label>
+            <form onSubmit={saveNewOrder}>
+              <div className="order-form-grid">
+                <div className="order-form-group">
+                  <label>Customer</label>
+                  <input value={customer.name} disabled />
+                </div>
 
-              <label className="profile-form-label">
-                Related Order
-                <select
-                  value={paymentForm.orderId}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, orderId: e.target.value })}
-                >
-                  <option value="">General Payment</option>
-                  {availablePaymentOrders.map((order) => {
-                    const balance = financials.orderBalances.find(
-                      (item) => Number(item.orderId) === Number(order.id)
-                    );
-
-                    return (
-                      <option key={order.id} value={order.id}>
-                        Order #{order.id} — Unpaid: {formatCurrency(balance?.unpaid)}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              <div className="profile-payment-form-grid">
-                <label className="profile-form-label">
-                  Amount (Rs.) *
+                <div className="order-form-group">
+                  <label>Phone Number</label>
                   <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="Enter amount"
-                    value={paymentForm.amount}
-                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                    required
+                    value={orderForm.phone}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, phone: e.target.value })
+                    }
+                    placeholder="Customer phone"
                   />
-                </label>
+                </div>
 
-                <label className="profile-form-label">
-                  Payment Date *
+                <div className="order-form-group">
+                  <label>Order Date</label>
                   <input
                     type="date"
-                    value={paymentForm.date}
-                    onChange={(e) => setPaymentForm({ ...paymentForm, date: e.target.value })}
+                    value={orderForm.orderDate}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, orderDate: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="order-form-group">
+                  <label>Delivery Date *</label>
+                  <input
+                    type="date"
+                    value={orderForm.deliveryDate}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, deliveryDate: e.target.value })
+                    }
                     required
                   />
-                </label>
+                </div>
               </div>
 
-              <label className="profile-form-label">
-                Payment Method *
-                <select
-                  value={paymentForm.method}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}
-                  required
-                >
-                  {paymentMethods.map((method) => (
-                    <option key={method} value={method}>{method}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="order-items-heading">
+                <h4>Garment Items</h4>
+                <button type="button" onClick={addOrderItem}>
+                  <Plus size={15} />
+                  Add Item
+                </button>
+              </div>
 
-              <label className="profile-form-label">
-                Notes
+              <div className="order-form-items">
+                {orderForm.items.map((item, index) => (
+                  <div className="order-item-row" key={index}>
+                    <div className="order-form-group garment-select">
+                      <label>Garment</label>
+                      <select
+                        value={item.garmentTypeId}
+                        onChange={(e) =>
+                          updateOrderItem(index, "garmentTypeId", e.target.value)
+                        }
+                        required
+                      >
+                        <option value="">Select garment</option>
+                        {activeGarments.map((garment) => (
+                          <option key={garment.id} value={garment.id}>
+                            {garment.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="order-form-group quantity-input">
+                      <label>Qty</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.quantity}
+                        onChange={(e) =>
+                          updateOrderItem(index, "quantity", e.target.value)
+                        }
+                        required
+                      />
+                    </div>
+
+                    <div className="order-form-group price-input">
+                      <label>Price (Rs.)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={item.price}
+                        placeholder="0"
+                        onChange={(e) =>
+                          updateOrderItem(index, "price", e.target.value)
+                        }
+                        required
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="remove-order-item"
+                      onClick={() => removeOrderItem(index)}
+                      disabled={orderForm.items.length === 1}
+                      aria-label="Remove garment"
+                    >
+                      <Minus size={17} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="order-form-grid">
+                <div className="order-form-group">
+                  <label>Advance Payment (Rs.)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={orderForm.advance}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, advance: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="order-form-group">
+                  <label>Payment Method</label>
+                  <select
+                    value={orderForm.paymentMethod}
+                    onChange={(e) =>
+                      setOrderForm({
+                        ...orderForm,
+                        paymentMethod: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Easypaisa">Easypaisa</option>
+                    <option value="JazzCash">JazzCash</option>
+                  </select>
+                </div>
+
+                <div className="order-form-group">
+                  <label>Order Status</label>
+                  <select
+                    value={orderForm.status}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, status: e.target.value })
+                    }
+                  >
+                    {orderStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="order-form-group">
+                <label>Notes</label>
                 <textarea
                   rows="3"
-                  placeholder="Payment details..."
-                  value={paymentForm.notes}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+                  placeholder="Special instructions or fabric details..."
+                  value={orderForm.notes}
+                  onChange={(e) =>
+                    setOrderForm({ ...orderForm, notes: e.target.value })
+                  }
                 />
-              </label>
+              </div>
 
-              <div className="profile-modal-actions">
-                <button type="button" className="profile-cancel-btn" onClick={closePaymentForm} disabled={savingPayment}>
+              <div className="order-total-preview">
+                <div>
+                  <span>Total Amount</span>
+                  <strong>
+                    {formatCurrency(
+                      getOrderTotal(
+                        orderForm.items.map((item) => ({
+                          ...item,
+                          quantity: Number(item.quantity),
+                          price: Number(item.price || 0),
+                        }))
+                      )
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Remaining Unpaid</span>
+                  <strong>
+                    {formatCurrency(
+                      Math.max(
+                        0,
+                        getOrderTotal(
+                          orderForm.items.map((item) => ({
+                            ...item,
+                            quantity: Number(item.quantity),
+                            price: Number(item.price || 0),
+                          }))
+                        ) - Number(orderForm.advance || 0)
+                      )
+                    )}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="order-modal-actions">
+                <button
+                  type="button"
+                  className="order-cancel-btn"
+                  onClick={closeOrderModal}
+                  disabled={savingOrder}
+                >
                   Cancel
                 </button>
-                <button type="submit" className="profile-primary-btn" disabled={savingPayment}>
-                  <Receipt size={17} />
-                  {savingPayment ? "Saving..." : editingPaymentId !== null || editingLegacyOrderId ? "Save Changes" : "Record Payment"}
+
+                <button
+                  type="submit"
+                  className="order-save-btn"
+                  disabled={savingOrder}
+                >
+                  {savingOrder ? "Saving..." : "Create Order"}
                 </button>
               </div>
             </form>

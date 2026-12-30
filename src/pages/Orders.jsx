@@ -101,7 +101,7 @@ function Orders() {
   const payments = data?.payments || [];
 
   const [search, setSearch] = useState("");
-  const [activeStatus, setActiveStatus] = useState("All");
+  const [activeStatus, setActiveStatus] = useState("Pending");
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -153,9 +153,7 @@ function Orders() {
 
   const filteredOrders = useMemo(() => {
     return orderRecords.filter((order) => {
-      const matchesStatus =
-        activeStatus === "All" ||
-        order.status === activeStatus;
+      const matchesStatus = order.status === activeStatus;
 
       const searchText = search.toLowerCase().trim();
 
@@ -273,30 +271,6 @@ function Orders() {
     } finally {
       setSavingPayment(false);
     }
-  };
-
-  const openAddModal = () => {
-    if (!customers.length || !garments.length) {
-      alert("Please add at least one customer and one garment first.");
-      return;
-    }
-
-    setEditingId(null);
-
-    setForm({
-      ...emptyForm,
-      customerId: String(customers[0].id),
-      items: [
-        {
-          garmentTypeId: String(garments[0].id),
-          quantity: 1,
-          price: "",
-        },
-      ],
-      orderDate: new Date().toISOString().slice(0, 10),
-    });
-
-    setShowModal(true);
   };
 
   const openEditModal = (order) => {
@@ -629,8 +603,6 @@ function Orders() {
   };
 
   const countStatus = (status) => {
-    if (status === "All") return orderRecords.length;
-
     return orderRecords.filter(
       (order) => order.status === status
     ).length;
@@ -638,22 +610,6 @@ function Orders() {
 
   return (
     <div className="orders-page">
-      <div className="orders-heading">
-        <div>
-          <h2>Orders</h2>
-          <p>Create and manage customer clothing orders.</p>
-        </div>
-
-        <button
-          className="order-add-btn"
-          onClick={openAddModal}
-          disabled={!customers.length || !garments.length}
-        >
-          <Plus size={19} />
-          New Order
-        </button>
-      </div>
-
       <div className="orders-stats">
         <div className="order-stat-card">
           <div className="order-stat-icon purple">
@@ -715,7 +671,7 @@ function Orders() {
       </div>
 
       <div className="order-status-tabs">
-        {["All", ...statuses].map((status) => (
+        {statuses.map((status) => (
           <button
             key={status}
             className={activeStatus === status ? "active" : ""}
@@ -838,7 +794,7 @@ function Orders() {
           <div className="orders-empty">
             <ShoppingBag size={36} />
             <h3>No orders found</h3>
-            <p>Try another search or create a new order.</p>
+            <p>Try another search or create a new order from a customer profile.</p>
           </div>
         )}
       </div>
