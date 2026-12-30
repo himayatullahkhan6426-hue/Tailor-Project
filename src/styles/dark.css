@@ -1,0 +1,532 @@
+/* ================================
+   DARK MODE THEME
+================================ */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0f1117;
+  --surface: #181a24;
+  --surface-elevated: #212432;
+  --surface-hover: #272b3b;
+  --border: #2c3042;
+  --text: #eceef5;
+  --muted: #9ca2b8;
+  --primary: #8b6cf0;
+  --primary-hover: #7957e6;
+  --primary-soft: rgba(139, 108, 240, 0.16);
+  --sidebar: #14161f;
+
+  color: var(--text);
+  background: var(--background);
+}
+
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell,
+:root[data-theme="dark"] .main-content,
+:root[data-theme="dark"] .database-loading,
+:root[data-theme="dark"] .database-error {
+  background: var(--background);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .database-loading h2,
+:root[data-theme="dark"] .database-error h2 {
+  color: var(--text);
+}
+
+/* Sidebar & Navigation */
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .mobile-drawer {
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+:root[data-theme="dark"] .nav-item {
+  color: #aeb3c7;
+}
+
+:root[data-theme="dark"] .nav-item:hover {
+  background: #232636;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .nav-item.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .offline-card {
+  background: #1e2130;
+  border: 1px solid var(--border);
+}
+
+/* Topbar & Mobile Bottom Nav */
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .mobile-bottom-nav {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .topbar h1 {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .topbar p {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .date-label {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  color: #c8cde0;
+}
+
+:root[data-theme="dark"] .bottom-nav-item {
+  color: #8f95ad;
+}
+
+:root[data-theme="dark"] .bottom-nav-item.selected {
+  color: #a992f8;
+}
+
+/* Primary Cards & Containers */
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .content-card,
+:root[data-theme="dark"] .report-stat-card,
+:root[data-theme="dark"] .reports-panel,
+:root[data-theme="dark"] .reports-period,
+:root[data-theme="dark"] .customer-stat-card,
+:root[data-theme="dark"] .customer-card,
+:root[data-theme="dark"] .customers-empty,
+:root[data-theme="dark"] .profile-personal-card,
+:root[data-theme="dark"] .profile-stat-card,
+:root[data-theme="dark"] .profile-section,
+:root[data-theme="dark"] .order-stat-card,
+:root[data-theme="dark"] .order-card,
+:root[data-theme="dark"] .orders-empty,
+:root[data-theme="dark"] .settings-section,
+:root[data-theme="dark"] .garment-card,
+:root[data-theme="dark"] .garments-empty,
+:root[data-theme="dark"] .garment-page-stat-card,
+:root[data-theme="dark"] .garment-page-card,
+:root[data-theme="dark"] .garments-page-empty,
+:root[data-theme="dark"] .measurement-stat-card,
+:root[data-theme="dark"] .measurement-card,
+:root[data-theme="dark"] .measurements-empty,
+:root[data-theme="dark"] .measurements-unit-toggle {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .order-card {
+  border-color: #6b7290;
+}
+
+/* Elevated Sub-surfaces */
+:root[data-theme="dark"] .profile-garment-card,
+:root[data-theme="dark"] .order-measurements-box,
+:root[data-theme="dark"] .order-item-row,
+:root[data-theme="dark"] .order-payment-summary,
+:root[data-theme="dark"] .garment-measurements-section,
+:root[data-theme="dark"] .measurement-values,
+:root[data-theme="dark"] .garment-icon-picker,
+:root[data-theme="dark"] .settings-backup-info {
+  background: #141720;
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .profile-measurement-value,
+:root[data-theme="dark"] .order-measurement-item,
+:root[data-theme="dark"] .garment-icon-option,
+:root[data-theme="dark"] .garment-icon-trigger {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .garment-icon-option.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* Headings & Text */
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3,
+:root[data-theme="dark"] h4,
+:root[data-theme="dark"] .customer-info h3,
+:root[data-theme="dark"] .customer-stat-card h2,
+:root[data-theme="dark"] .customer-orders strong,
+:root[data-theme="dark"] .customers-empty h3,
+:root[data-theme="dark"] .delivery-info strong,
+:root[data-theme="dark"] .profile-measurement-value strong,
+:root[data-theme="dark"] .order-measurement-item strong,
+:root[data-theme="dark"] .order-number,
+:root[data-theme="dark"] .orders-empty h3,
+:root[data-theme="dark"] .garments-empty h3,
+:root[data-theme="dark"] .garment-page-card h3,
+:root[data-theme="dark"] .measurement-customer-text strong,
+:root[data-theme="dark"] .measurement-value strong,
+:root[data-theme="dark"] .settings-section-heading h3,
+:root[data-theme="dark"] .settings-backup-info strong,
+:root[data-theme="dark"] .order-payment-summary strong {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .stat-detail,
+:root[data-theme="dark"] .card-heading p,
+:root[data-theme="dark"] .reports-heading p,
+:root[data-theme="dark"] .reports-panel-heading p,
+:root[data-theme="dark"] .report-stat-card > span,
+:root[data-theme="dark"] .report-stat-card small,
+:root[data-theme="dark"] .financial-summary span,
+:root[data-theme="dark"] .delivery-info span,
+:root[data-theme="dark"] .delivery-day,
+:root[data-theme="dark"] .dashboard-footer,
+:root[data-theme="dark"] .customer-stat-card > div > span,
+:root[data-theme="dark"] .customer-detail,
+:root[data-theme="dark"] .customer-count,
+:root[data-theme="dark"] .customer-orders span,
+:root[data-theme="dark"] .customer-profile-counts,
+:root[data-theme="dark"] .profile-heading-main p,
+:root[data-theme="dark"] .profile-contact-row span,
+:root[data-theme="dark"] .profile-stat-card span,
+:root[data-theme="dark"] .profile-section-heading p,
+:root[data-theme="dark"] .profile-garment-heading span,
+:root[data-theme="dark"] .profile-record-date,
+:root[data-theme="dark"] .profile-measurement-value span,
+:root[data-theme="dark"] .profile-empty,
+:root[data-theme="dark"] .order-stat-card span,
+:root[data-theme="dark"] .order-meta span,
+:root[data-theme="dark"] .order-financials span,
+:root[data-theme="dark"] .order-measurements-empty,
+:root[data-theme="dark"] .order-measurement-item span,
+:root[data-theme="dark"] .order-payment-summary span,
+:root[data-theme="dark"] .orders-empty p,
+:root[data-theme="dark"] .settings-section-heading p,
+:root[data-theme="dark"] .settings-backup-info p,
+:root[data-theme="dark"] .garment-card p,
+:root[data-theme="dark"] .garment-measurements-header span,
+:root[data-theme="dark"] .garments-empty p {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .delivery-day.today {
+  color: #f4a950;
+}
+
+:root[data-theme="dark"] .financial-positive {
+  color: #4ade80;
+}
+
+:root[data-theme="dark"] .financial-negative,
+:root[data-theme="dark"] .order-financials .order-unpaid,
+:root[data-theme="dark"] .order-payment-summary .order-payment-remaining {
+  color: #f87171;
+}
+
+/* Borders & Dividers */
+:root[data-theme="dark"] .delivery-item,
+:root[data-theme="dark"] .delivery-footer,
+:root[data-theme="dark"] .financial-summary > div,
+:root[data-theme="dark"] .profile-measurement-record,
+:root[data-theme="dark"] .profile-table td,
+:root[data-theme="dark"] .order-card-bottom,
+:root[data-theme="dark"] .order-measurement-group + .order-measurement-group,
+:root[data-theme="dark"] .garment-card-actions,
+:root[data-theme="dark"] .garment-page-meta,
+:root[data-theme="dark"] .reports-period-divider {
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .report-status-track {
+  background: #272b3b;
+}
+
+/* Inputs, Selects, Search Bars */
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .customer-search,
+:root[data-theme="dark"] .order-search,
+:root[data-theme="dark"] .garment-page-search,
+:root[data-theme="dark"] .measurement-search {
+  background: var(--surface-elevated);
+  border-color: #34394d;
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .customer-search input,
+:root[data-theme="dark"] .order-search input,
+:root[data-theme="dark"] .garment-page-search input,
+:root[data-theme="dark"] .measurement-search input,
+:root[data-theme="dark"] .reports-period select {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .reports-period select option,
+:root[data-theme="dark"] select option {
+  background: var(--surface-elevated);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] input:disabled,
+:root[data-theme="dark"] select:disabled,
+:root[data-theme="dark"] .profile-form-label input:disabled {
+  background: #141720;
+  color: #7f869e;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #717892;
+}
+
+:root[data-theme="dark"] label,
+:root[data-theme="dark"] .settings-field label,
+:root[data-theme="dark"] .customer-modal label,
+:root[data-theme="dark"] .profile-form-label,
+:root[data-theme="dark"] .profile-input-grid label,
+:root[data-theme="dark"] .order-form-group label,
+:root[data-theme="dark"] .garment-form-group label,
+:root[data-theme="dark"] .garment-measurements-header label {
+  color: #cfd4e6;
+}
+
+/* Modals */
+:root[data-theme="dark"] .customer-modal,
+:root[data-theme="dark"] .profile-modal,
+:root[data-theme="dark"] .order-modal,
+:root[data-theme="dark"] .garment-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] .customer-modal-header h2,
+:root[data-theme="dark"] .profile-modal-heading h2,
+:root[data-theme="dark"] .order-modal-header h3,
+:root[data-theme="dark"] .garment-modal-header h3 {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .customer-modal-header p,
+:root[data-theme="dark"] .profile-modal-heading p,
+:root[data-theme="dark"] .order-modal-header p,
+:root[data-theme="dark"] .garment-modal-header p {
+  color: var(--muted);
+}
+
+/* Tables */
+:root[data-theme="dark"] .profile-table th {
+  background: var(--surface-elevated);
+  color: #b4bad0;
+}
+
+:root[data-theme="dark"] .profile-table td {
+  color: #d6daea;
+}
+
+/* Buttons & Interactive Chips */
+:root[data-theme="dark"] .customer-actions button,
+:root[data-theme="dark"] .customer-close-btn,
+:root[data-theme="dark"] .profile-modal-heading button,
+:root[data-theme="dark"] .order-close-btn,
+:root[data-theme="dark"] .garment-close-btn,
+:root[data-theme="dark"] .order-card-actions select,
+:root[data-theme="dark"] .order-card-actions button,
+:root[data-theme="dark"] .garment-card-actions button,
+:root[data-theme="dark"] .order-status-tabs button,
+:root[data-theme="dark"] .garment-page-categories button,
+:root[data-theme="dark"] .measurement-filters button,
+:root[data-theme="dark"] .customer-cancel-btn,
+:root[data-theme="dark"] .profile-cancel-btn,
+:root[data-theme="dark"] .order-cancel-btn,
+:root[data-theme="dark"] .garment-cancel-btn {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  color: #d2d7e8;
+}
+
+:root[data-theme="dark"] .customer-actions button:hover,
+:root[data-theme="dark"] .order-card-actions button:hover,
+:root[data-theme="dark"] .garment-card-actions button:hover {
+  background: var(--primary-soft);
+  border-color: rgba(139, 108, 240, 0.45);
+  color: #c2b0fb;
+}
+
+:root[data-theme="dark"] .order-status-tabs button span,
+:root[data-theme="dark"] .garment-page-categories button span {
+  background: #2c3144;
+  color: #c7cde0;
+}
+
+:root[data-theme="dark"] .order-status-tabs button.active,
+:root[data-theme="dark"] .garment-page-categories button.active,
+:root[data-theme="dark"] .measurement-filters button.active {
+  background: var(--primary-soft);
+  border-color: rgba(139, 108, 240, 0.55);
+  color: #c6b6fc;
+}
+
+:root[data-theme="dark"] .order-status-tabs button.active span,
+:root[data-theme="dark"] .garment-page-categories button.active span {
+  background: rgba(139, 108, 240, 0.3);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .order-number,
+:root[data-theme="dark"] .order-total-preview,
+:root[data-theme="dark"] .garment-measurement-chip,
+:root[data-theme="dark"] .order-measurement-garment,
+:root[data-theme="dark"] .profile-order-status,
+:root[data-theme="dark"] .garment-category-label,
+:root[data-theme="dark"] .order-items-preview span,
+:root[data-theme="dark"] .profile-record-edit-btn,
+:root[data-theme="dark"] .profile-add-measurement-btn,
+:root[data-theme="dark"] .order-items-heading button,
+:root[data-theme="dark"] .garment-add-field-btn,
+:root[data-theme="dark"] .settings-backup-actions button,
+:root[data-theme="dark"] .order-card-actions .order-payment-btn {
+  background: var(--primary-soft);
+  border-color: rgba(139, 108, 240, 0.35);
+  color: #cbbdfd;
+}
+
+:root[data-theme="dark"] .order-total-preview strong {
+  color: #cbbdfd;
+}
+
+:root[data-theme="dark"] .order-total-preview span {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .order-number {
+  color: #e6dcff;
+}
+
+:root[data-theme="dark"] .settings-backup-actions button:disabled {
+  background: #1b1e2b;
+  border-color: var(--border);
+  color: #6b728c;
+}
+
+:root[data-theme="dark"] .garment-card-actions button.delete:hover,
+:root[data-theme="dark"] .order-card-actions .order-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .profile-record-delete-btn,
+:root[data-theme="dark"] .garment-remove-field-btn,
+:root[data-theme="dark"] .remove-order-item {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+/* Soft Icon Tiles & Avatars */
+:root[data-theme="dark"] .stat-icon.purple,
+:root[data-theme="dark"] .report-stat-icon.purple,
+:root[data-theme="dark"] .order-stat-icon.purple,
+:root[data-theme="dark"] .settings-icon,
+:root[data-theme="dark"] .delivery-date-icon,
+:root[data-theme="dark"] .customer-stat-icon,
+:root[data-theme="dark"] .customer-avatar,
+:root[data-theme="dark"] .profile-avatar,
+:root[data-theme="dark"] .order-card-icon,
+:root[data-theme="dark"] .garment-card-icon,
+:root[data-theme="dark"] .measurement-avatar {
+  background: rgba(139, 108, 240, 0.18);
+  color: #b7a2fa;
+}
+
+:root[data-theme="dark"] .stat-icon.amber {
+  background: rgba(234, 179, 8, 0.16);
+  color: #facc15;
+}
+
+:root[data-theme="dark"] .stat-icon.blue,
+:root[data-theme="dark"] .report-stat-icon.blue,
+:root[data-theme="dark"] .report-status-icon.progress,
+:root[data-theme="dark"] .order-stat-icon.blue {
+  background: rgba(67, 134, 232, 0.18);
+  color: #7ab3ff;
+}
+
+:root[data-theme="dark"] .stat-icon.green,
+:root[data-theme="dark"] .report-stat-icon.green,
+:root[data-theme="dark"] .report-status-icon.delivered,
+:root[data-theme="dark"] .report-status-icon.ready,
+:root[data-theme="dark"] .order-stat-icon.green {
+  background: rgba(40, 165, 107, 0.18);
+  color: #5ce0a0;
+}
+
+:root[data-theme="dark"] .stat-icon.orange,
+:root[data-theme="dark"] .report-stat-icon.orange,
+:root[data-theme="dark"] .report-status-icon.pending,
+:root[data-theme="dark"] .order-stat-icon.orange {
+  background: rgba(229, 139, 53, 0.18);
+  color: #f6ad63;
+}
+
+/* Order Status Badges */
+:root[data-theme="dark"] .order-status.pending {
+  background: rgba(234, 179, 8, 0.18);
+  color: #facc15;
+}
+
+:root[data-theme="dark"] .order-status.in-progress {
+  background: rgba(59, 130, 246, 0.18);
+  color: #7ab3ff;
+}
+
+:root[data-theme="dark"] .order-status.ready {
+  background: rgba(16, 185, 129, 0.18);
+  color: #5ce0a0;
+}
+
+:root[data-theme="dark"] .order-status.delivered {
+  background: rgba(139, 108, 240, 0.22);
+  color: #cbbdfd;
+}
+
+:root[data-theme="dark"] .settings-success {
+  background: rgba(22, 163, 74, 0.18);
+  color: #6ee7a0;
+}
+
+:root[data-theme="dark"] .customer-card-clickable:hover {
+  border-color: var(--primary);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .profile-back-btn,
+:root[data-theme="dark"] .delivery-footer,
+:root[data-theme="dark"] .profile-stat-card svg,
+:root[data-theme="dark"] .profile-section-heading h2 svg,
+:root[data-theme="dark"] .profile-contact-row svg,
+:root[data-theme="dark"] .profile-measurement-label svg,
+:root[data-theme="dark"] .order-measurements-heading svg,
+:root[data-theme="dark"] .order-measurement-item span svg {
+  color: #a992f8;
+}
+
+:root[data-theme="dark"] .order-measurements-heading {
+  color: #c5b4fc;
+}
+
+/* Settings Theme Toggle */
+:root[data-theme="dark"] .theme-toggle-track {
+  background: var(--primary);
+  border-color: var(--primary);
+}

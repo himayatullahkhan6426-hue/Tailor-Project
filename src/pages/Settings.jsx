@@ -13,9 +13,12 @@ import {
   Pencil,
   Trash2,
   X,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 import db from "../database/localDb";
+import { applyTheme, getSavedTheme } from "../utils/theme";
 import {
   downloadBackup,
   readBackupFile,
@@ -59,6 +62,7 @@ export default function Settings() {
   );
 
   const [preferences, setPreferences] = useState(defaultPreferences);
+  const [darkMode, setDarkMode] = useState(() => getSavedTheme() === "dark");
 
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -86,11 +90,32 @@ export default function Settings() {
       (record) => record.key === "preferences"
     );
 
+    const themeRecord = settingsRecords.find(
+      (record) => record.key === "theme"
+    );
+
     setPreferences({
       ...defaultPreferences,
       ...(preferencesRecord?.value || {}),
     });
+
+    if (themeRecord?.value === "dark" || themeRecord?.value === "light") {
+      applyTheme(themeRecord.value);
+      setDarkMode(themeRecord.value === "dark");
+    }
   }, [settingsRecords]);
+
+  const toggleDarkMode = async () => {
+    const nextTheme = darkMode ? "light" : "dark";
+    setDarkMode(nextTheme === "dark");
+    applyTheme(nextTheme);
+
+    try {
+      await saveSettingRecord("theme", nextTheme);
+    } catch (error) {
+      console.error("Theme save error:", error);
+    }
+  };
 
   const templateByGarmentId = useMemo(() => {
     const map = new Map();
@@ -353,6 +378,38 @@ export default function Settings() {
           {message}
         </div>
       )}
+
+      {/* APPEARANCE / DARK MODE */}
+
+      <div className="settings-section">
+        <div className="theme-toggle-row">
+          <div className="settings-section-heading">
+            <div className="settings-icon">
+              {darkMode ? <Moon size={20} /> : <Sun size={20} />}
+            </div>
+            <div>
+              <h3>Appearance</h3>
+              <p>Switch between light and dark mode.</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={darkMode}
+            aria-label="Toggle dark mode"
+            className={`theme-toggle-btn ${darkMode ? "active" : ""}`}
+            onClick={toggleDarkMode}
+          >
+            <span className="theme-toggle-track">
+              <span className="theme-toggle-thumb" />
+            </span>
+            <span className="theme-toggle-label">
+              {darkMode ? "Dark" : "Light"}
+            </span>
+          </button>
+        </div>
+      </div>
 
       <form onSubmit={saveSettings}>
         {/* MEASUREMENT PREFERENCES */}
