@@ -288,6 +288,7 @@
 .profile-table-wrapper {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .profile-table {
@@ -475,6 +476,8 @@
 
   .profile-heading-main {
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .profile-heading-main h1 {
@@ -486,8 +489,10 @@
   }
 
   .profile-edit-btn {
-    padding: 9px 11px;
+    padding: 9px 12px;
     font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .profile-personal-card {
@@ -554,8 +559,17 @@
     flex-direction: column;
   }
 
+  .profile-modal-overlay {
+    padding: 12px;
+  }
+
   .profile-modal {
     padding: 17px;
+  }
+
+  .profile-record-edit-btn,
+  .profile-record-delete-btn {
+    min-height: 36px;
   }
 
   .profile-input-grid {

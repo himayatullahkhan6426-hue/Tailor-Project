@@ -2,6 +2,7 @@
 .settings-page {
   width: 100%;
   max-width: 1100px;
+  min-width: 0;
   margin: 0 auto;
   padding-bottom: 30px;
 }
@@ -151,13 +152,27 @@
   justify-content: center;
   gap: 8px;
   height: 42px;
-  padding: 0 15px;
-  border: 1px solid #e5e1f3;
+  padding: 0 16px;
+  border: 1px solid #dcd3ff;
   border-radius: 9px;
-  background: #faf9ff;
-  color: #9a94ad;
+  background: #f6f3ff;
+  color: #7653d6;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.settings-backup-actions button:hover:not(:disabled) {
+  background: #7653d6;
+  border-color: #7653d6;
+  color: #ffffff;
+}
+
+.settings-backup-actions button:disabled {
+  border-color: #e5e1f3;
+  background: #faf9ff;
+  color: #9a94ad;
   cursor: not-allowed;
 }
 
@@ -187,26 +202,89 @@
 }
 
 @media (max-width: 700px) {
+  .settings-page {
+    padding-bottom: 16px;
+  }
+
+  .settings-heading {
+    margin-bottom: 16px;
+  }
+
   .settings-heading h2 {
-    font-size: 21px;
+    font-size: 20px;
+  }
+
+  .settings-heading p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .settings-success {
+    font-size: 12px;
+    padding: 11px 13px;
   }
 
   .settings-section {
-    padding: 17px;
+    padding: 15px;
+    margin-bottom: 14px;
     border-radius: 12px;
+  }
+
+  .settings-section-heading {
+    align-items: flex-start;
+    gap: 11px;
+    margin-bottom: 16px;
+  }
+
+  .settings-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .settings-section-heading h3 {
+    font-size: 15px;
+  }
+
+  .settings-section-heading p {
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .settings-fields {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 14px;
+  }
+
+  .settings-field input,
+  .settings-field select {
+    height: 44px;
+    font-size: 14px;
+  }
+
+  .settings-backup-info {
+    padding: 13px;
+    gap: 10px;
+  }
+
+  .settings-backup-info strong {
+    font-size: 13px;
+  }
+
+  .settings-backup-info p {
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   .settings-backup-actions {
     flex-direction: column;
+    gap: 9px;
   }
 
   .settings-backup-actions button {
     width: 100%;
+    height: 44px;
   }
 
   .settings-save-area {
@@ -281,6 +359,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
   padding: 19px;
   background: white;
   border: 1px solid #eeeef3;
@@ -290,6 +369,7 @@
 .garment-stat-icon {
   width: 45px;
   height: 45px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 11px;
@@ -422,6 +502,7 @@
 .garment-card-icon {
   width: 43px;
   height: 43px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   color: #7653d6;
@@ -436,12 +517,14 @@
   color: #777187;
   font-size: 10px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .garment-card h3 {
   margin: 0 0 6px;
   font-size: 15px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .garment-card p {
@@ -450,6 +533,7 @@
   color: #85899a;
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .garment-card-actions {
@@ -628,59 +712,112 @@
   .garments-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .garment-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
 @media (max-width: 650px) {
+  .settings-garments-section {
+    margin-top: 18px;
+  }
+
   .settings-garments-section .garments-heading {
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin: 18px 0;
   }
 
   .settings-garments-section .garments-heading h3 {
-    font-size: 16px;
+    font-size: 15px;
+    margin-bottom: 4px;
   }
 
   .settings-garments-section .garments-heading p {
-    max-width: 230px;
-    line-height: 1.5;
+    max-width: none;
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .garment-add-btn {
-    padding: 10px 11px;
-    font-size: 11px;
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 13px;
   }
 
   .garment-stats {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 9px;
+    margin-bottom: 18px;
   }
 
   .garment-stat-card {
-    padding: 13px;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .garment-stat-icon {
+    width: 38px;
+    height: 38px;
   }
 
   .garment-stat-card h3 {
-    font-size: 19px;
+    font-size: 18px;
+  }
+
+  .garments-toolbar {
+    margin-bottom: 13px;
+  }
+
+  .garment-search {
+    width: 100%;
+    max-width: none;
+    height: 42px;
   }
 
   .garments-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 11px;
   }
 
   .garment-card {
-    padding: 15px;
+    padding: 14px;
+  }
+
+  .garment-card-actions button {
+    min-height: 38px;
+    font-size: 12px;
   }
 
   .garment-categories {
-    gap: 7px;
+    gap: 6px;
+    margin-bottom: 16px;
   }
 
   .garment-categories button {
-    padding: 8px 10px;
+    padding: 7px 10px;
     font-size: 11px;
+    gap: 6px;
+  }
+
+  .garment-modal-overlay {
+    padding: 12px;
   }
 
   .garment-modal {
-    padding: 19px;
+    padding: 18px;
+  }
+
+  .garment-modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .garment-modal-actions button {
+    width: 100%;
+    min-height: 42px;
   }
 }

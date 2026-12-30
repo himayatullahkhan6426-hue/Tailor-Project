@@ -354,13 +354,23 @@
 
   .customer-add-btn {
     padding: 10px 13px;
-    font-size: 13px;
+    font-size: 12px;
     gap: 6px;
   }
 
   .customer-stat-card {
     gap: 11px;
-    padding: 14px;
+    padding: 13px;
+    flex-wrap: wrap;
+  }
+
+  .customer-stat-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .customer-stat-card h2 {
+    font-size: 20px;
   }
 
   .customer-toolbar {
@@ -391,8 +401,22 @@
     margin-left: auto;
   }
 
+  .customer-modal-overlay {
+    padding: 12px;
+  }
+
   .customer-modal {
-    padding: 20px;
+    padding: 18px;
+  }
+
+  .customer-form-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .customer-form-actions button {
+    width: 100%;
+    min-height: 42px;
   }
 }
 

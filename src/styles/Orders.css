@@ -656,18 +656,36 @@
     font-size: 15px;
   }
 
+  .order-search {
+    max-width: none;
+  }
+
+  .order-status-tabs {
+    gap: 6px;
+  }
+
+  .order-status-tabs button {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
   .order-card {
     padding: 14px;
   }
 
   .order-financials {
-    gap: 15px;
-    margin-left: 0;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid #f0eff4;
   }
 
   .order-financials strong {
     font-size: 11px;
+    overflow-wrap: anywhere;
   }
 
   .order-card-bottom {
@@ -677,18 +695,26 @@
 
   .order-card-actions {
     width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .order-card-actions select,
+  .order-card-actions button {
+    height: 36px;
+    font-size: 11px;
   }
 
   .order-card-actions select {
     flex: 1;
-  }
-
-  .order-card-actions {
-    flex-wrap: wrap;
+    min-width: 110px;
   }
 
   .order-payment-summary {
     grid-template-columns: 1fr;
+  }
+
+  .order-modal-overlay {
+    padding: 12px;
   }
 
   .order-modal {
@@ -701,8 +727,8 @@
   }
 
   .order-item-row {
-    grid-template-columns: minmax(0, 1fr) 60px 30px;
-    gap: 7px;
+    grid-template-columns: 72px minmax(0, 1fr) 34px;
+    gap: 8px;
   }
 
   .order-item-row .garment-select {
@@ -716,9 +742,21 @@
   .order-item-row .remove-order-item {
     grid-column: 3;
     grid-row: 2;
+    width: 34px;
+    height: 38px;
   }
 
   .order-total-preview {
     flex-direction: column;
+  }
+
+  .order-modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .order-modal-actions button {
+    width: 100%;
+    min-height: 42px;
   }
 }
