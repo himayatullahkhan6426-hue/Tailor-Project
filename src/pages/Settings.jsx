@@ -15,10 +15,20 @@ import {
   X,
   Moon,
   Sun,
+  FileText,
+  Phone,
+  MapPin,
 } from "lucide-react";
 
 import db from "../database/localDb";
 import { applyTheme, getSavedTheme } from "../utils/theme";
+import { generateCustomersPdf } from "../utils/customersPdf";
+import {
+  getMeasurementIconComponent,
+  guessDefaultMeasurementIcon,
+  MEASUREMENT_ICONS,
+  normalizeTemplateFields,
+} from "../utils/measurementIcons";
 import {
   downloadBackup,
   readBackupFile,
@@ -31,11 +41,6 @@ import {
   deactivateGarment,
 } from "../services/garmentService";
 import { getDefaultTemplate } from "../services/measurementTemplateService";
-import {
-  MEASUREMENT_ICONS,
-  getMeasurementIconComponent,
-  normalizeTemplateFields,
-} from "../utils/measurementIcons";
 
 import "../styles/Settings.css";
 
@@ -60,6 +65,16 @@ export default function Settings() {
     [],
     []
   );
+  const customers = useLiveQuery(
+    () => db.customers.orderBy("name").toArray(),
+    [],
+    []
+  );
+  const measurementProfiles = useLiveQuery(
+    () => db.measurementProfiles.toArray(),
+    [],
+    []
+  );
 
   const [preferences, setPreferences] = useState(defaultPreferences);
   const [darkMode, setDarkMode] = useState(() => getSavedTheme() === "dark");
@@ -70,6 +85,8 @@ export default function Settings() {
   const [importing, setImporting] = useState(false);
 
   const [showGarmentModal, setShowGarmentModal] = useState(false);
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [savingGarment, setSavingGarment] = useState(false);
   const [openIconPickerIndex, setOpenIconPickerIndex] = useState(null);
@@ -131,6 +148,48 @@ export default function Settings() {
       return normalizeTemplateFields(template.fields);
     }
     return normalizeTemplateFields(getDefaultTemplate(garment.name));
+  };
+
+  const getFieldIcon = (garmentTypeId, fieldName) => {
+    const template = templateByGarmentId.get(Number(garmentTypeId));
+    const fields = normalizeTemplateFields(template?.fields);
+    const match = fields.find(
+      (item) => item.name.toLowerCase() === String(fieldName).toLowerCase()
+    );
+    return match?.icon || guessDefaultMeasurementIcon(fieldName);
+  };
+
+  const customersWithMeasurements = useMemo(() => {
+    return (customers || []).map((customer) => {
+      const profiles = (measurementProfiles || [])
+        .filter((profile) => Number(profile.customerId) === Number(customer.id))
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt || 0) -
+            new Date(a.updatedAt || a.createdAt || 0)
+        );
+
+      return {
+        ...customer,
+        profiles,
+      };
+    });
+  }, [customers, measurementProfiles]);
+
+  const handleDownloadPdf = () => {
+    if (downloadingPdf) return;
+    try {
+      setDownloadingPdf(true);
+      generateCustomersPdf({
+        customers: customersWithMeasurements,
+        unitLabel: preferences.measurementUnit || "Inches",
+      });
+    } catch (error) {
+      console.error("PDF download error:", error);
+      alert("Unable to download PDF. Please try again.");
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const showMessage = (text) => {
@@ -632,6 +691,14 @@ export default function Settings() {
             {importing ? "Importing..." : "Import Backup"}
           </button>
 
+          <button
+            type="button"
+            onClick={() => setShowPdfModal(true)}
+          >
+            <FileText size={17} />
+            Show PDF
+          </button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -844,6 +911,129 @@ export default function Settings() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* CUSTOMERS & MEASUREMENTS PDF PREVIEW MODAL */}
+
+      {showPdfModal && (
+        <div
+          className="garment-modal-overlay"
+          onClick={() => setShowPdfModal(false)}
+        >
+          <div
+            className="pdf-preview-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="pdf-preview-header">
+              <div>
+                <h3>Customers & Measurements PDF</h3>
+                <p>
+                  {customersWithMeasurements.length} customer(s) · Unit:{" "}
+                  {preferences.measurementUnit || "Inches"}
+                </p>
+              </div>
+
+              <div className="pdf-preview-header-actions">
+                <button
+                  type="button"
+                  className="pdf-download-btn"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                >
+                  <Download size={14} />
+                  {downloadingPdf ? "Downloading..." : "Download"}
+                </button>
+
+                <button
+                  type="button"
+                  className="garment-close-btn"
+                  onClick={() => setShowPdfModal(false)}
+                  aria-label="Close PDF preview"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+
+            <div className="pdf-preview-body">
+              {customersWithMeasurements.length === 0 ? (
+                <div className="pdf-preview-empty">
+                  <FileText size={32} />
+                  <h4>No customers yet</h4>
+                  <p>Add customers and measurements to include them in the PDF.</p>
+                </div>
+              ) : (
+                customersWithMeasurements.map((customer, index) => (
+                  <article className="pdf-customer-card" key={customer.id}>
+                    <div className="pdf-customer-header">
+                      <div>
+                        <h4>
+                          {index + 1}. {customer.name}
+                        </h4>
+                        <div className="pdf-customer-meta">
+                          <span>
+                            <Phone size={12} />
+                            {customer.phone || "No phone"}
+                          </span>
+                          <span>
+                            <MapPin size={12} />
+                            {customer.address || "No address added"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {customer.profiles.length === 0 ? (
+                      <p className="pdf-no-measurements">
+                        No measurements saved for this customer.
+                      </p>
+                    ) : (
+                      <div className="pdf-measurement-groups">
+                        {customer.profiles.map((profile) => {
+                          const entries = Object.entries(
+                            profile.measurements || {}
+                          );
+
+                          return (
+                            <div
+                              className="pdf-measurement-group"
+                              key={profile.id}
+                            >
+                              <div className="pdf-garment-title">
+                                {profile.garmentName || "Garment"}
+                              </div>
+
+                              <div className="pdf-measurements-grid">
+                                {entries.map(([name, value]) => {
+                                  const FieldIcon = getMeasurementIconComponent(
+                                    getFieldIcon(profile.garmentTypeId, name)
+                                  );
+
+                                  return (
+                                    <div
+                                      className="pdf-measurement-item"
+                                      key={name}
+                                    >
+                                      <span>
+                                        <FieldIcon size={12} />
+                                        {name}
+                                      </span>
+                                      <strong>{value}</strong>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </article>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

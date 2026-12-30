@@ -530,3 +530,58 @@
   background: var(--primary);
   border-color: var(--primary);
 }
+
+/* PDF Preview Modal */
+:root[data-theme="dark"] .pdf-preview-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .pdf-preview-header {
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .pdf-preview-header h3,
+:root[data-theme="dark"] .pdf-customer-header h4,
+:root[data-theme="dark"] .pdf-measurement-item strong,
+:root[data-theme="dark"] .pdf-preview-empty h4 {
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .pdf-preview-header p,
+:root[data-theme="dark"] .pdf-customer-meta,
+:root[data-theme="dark"] .pdf-no-measurements,
+:root[data-theme="dark"] .pdf-measurement-item span,
+:root[data-theme="dark"] .pdf-preview-empty {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .pdf-preview-body {
+  background: var(--background);
+}
+
+:root[data-theme="dark"] .pdf-customer-card {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .pdf-customer-header,
+:root[data-theme="dark"] .pdf-measurement-group + .pdf-measurement-group {
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .pdf-garment-title {
+  background: var(--primary-soft);
+  color: #cbbdfd;
+}
+
+:root[data-theme="dark"] .pdf-measurement-item {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .pdf-customer-meta svg,
+:root[data-theme="dark"] .pdf-measurement-item span svg {
+  color: #a992f8;
+}
