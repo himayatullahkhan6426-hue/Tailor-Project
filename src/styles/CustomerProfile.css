@@ -280,6 +280,17 @@
   font-size: 12px;
 }
 
+.profile-measurement-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-measurement-label svg {
+  color: #7653d6;
+  flex-shrink: 0;
+}
+
 .profile-measurement-value strong {
   color: #353247;
   font-size: 14px;

@@ -15,9 +15,15 @@ import {
   Package,
   Minus,
   Wallet,
+  Ruler,
 } from "lucide-react";
 
 import db from "../database/localDb";
+import {
+  getMeasurementIconComponent,
+  guessDefaultMeasurementIcon,
+  normalizeTemplateFields,
+} from "../utils/measurementIcons";
 import "../styles/Orders.css";
 
 const statuses = ["Pending", "In Progress", "Ready", "Delivered"];
@@ -62,14 +68,23 @@ function getPaidAmount(payments, order) {
 
 function Orders() {
   const data = useLiveQuery(async () => {
-    const [customers, garments, orders, orderItems, payments] =
-      await Promise.all([
-        db.customers.toArray(),
-        db.garmentTypes.toArray(),
-        db.orders.toArray(),
-        db.orderItems.toArray(),
-        db.payments.toArray(),
-      ]);
+    const [
+      customers,
+      garments,
+      orders,
+      orderItems,
+      payments,
+      measurementProfiles,
+      measurementTemplates,
+    ] = await Promise.all([
+      db.customers.toArray(),
+      db.garmentTypes.toArray(),
+      db.orders.toArray(),
+      db.orderItems.toArray(),
+      db.payments.toArray(),
+      db.measurementProfiles.toArray(),
+      db.measurementTemplates.toArray(),
+    ]);
 
     return {
       customers: customers.filter(
@@ -85,6 +100,8 @@ function Orders() {
       ),
       orderItems,
       payments,
+      measurementProfiles,
+      measurementTemplates,
     };
   }, [], {
     customers: [],
@@ -92,6 +109,8 @@ function Orders() {
     orders: [],
     orderItems: [],
     payments: [],
+    measurementProfiles: [],
+    measurementTemplates: [],
   });
 
   const customers = data?.customers || [];
@@ -99,6 +118,8 @@ function Orders() {
   const orders = data?.orders || [];
   const orderItems = data?.orderItems || [];
   const payments = data?.payments || [];
+  const measurementProfiles = data?.measurementProfiles || [];
+  const measurementTemplates = data?.measurementTemplates || [];
 
   const [search, setSearch] = useState("");
   const [activeStatus, setActiveStatus] = useState("Pending");
@@ -123,6 +144,17 @@ function Orders() {
           (item) => item.id === order.customerId
         );
 
+      const customerMeasurements = measurementProfiles
+        .filter(
+          (profile) =>
+            Number(profile.customerId) === Number(order.customerId)
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt || 0) -
+            new Date(a.updatedAt || a.createdAt || 0)
+        );
+
       const paid = getPaidAmount(orderPayments, order);
       const total = items.reduce(
         (sum, item) =>
@@ -143,13 +175,25 @@ function Orders() {
           customer?.phoneNumber ||
           "",
         items,
+        customerMeasurements,
         total,
         paid,
         unpaid: Math.max(0, total - paid),
         payments: orderPayments,
       };
     });
-  }, [orders, orderItems, payments, customers]);
+  }, [orders, orderItems, payments, customers, measurementProfiles]);
+
+  const getFieldIcon = (garmentTypeId, fieldName) => {
+    const template = measurementTemplates.find(
+      (item) => Number(item.garmentTypeId) === Number(garmentTypeId)
+    );
+    const fields = normalizeTemplateFields(template?.fields);
+    const match = fields.find(
+      (item) => item.name.toLowerCase() === String(fieldName).toLowerCase()
+    );
+    return match?.icon || guessDefaultMeasurementIcon(fieldName);
+  };
 
   const filteredOrders = useMemo(() => {
     return orderRecords.filter((order) => {
@@ -687,34 +731,36 @@ function Orders() {
         {filteredOrders.map((order) => (
           <div className="order-card" key={order.id}>
             <div className="order-card-main">
-              <div className="order-card-icon">
-                <ShoppingBag size={22} />
+              <div className="order-card-left">
+                <div className="order-card-icon">
+                  <ShoppingBag size={22} />
+                </div>
+
+                <div className="order-customer-info">
+                  <div className="order-title-row">
+                    <h3>{order.customer}</h3>
+                    <span
+                      className={`order-status ${String(order.status || "pending").toLowerCase().replace(" ", "-")}`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div className="order-meta">
+                    <span>
+                      <UserRound size={14} />
+                      {order.phone || "No phone"}
+                    </span>
+                    <span>
+                      <CalendarDays size={14} />
+                      Delivery: {order.deliveryDate}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="order-customer-info">
-                <div className="order-title-row">
-                  <h3>{order.customer}</h3>
-                  <span
-                    className={`order-status ${String(order.status || "pending").toLowerCase().replace(" ", "-")}`}
-                  >
-                    {order.status}
-                  </span>
-                </div>
-
-                <span className="order-number">
-                  Order #{order.id}
-                </span>
-
-                <div className="order-meta">
-                  <span>
-                    <UserRound size={14} />
-                    {order.phone || "No phone"}
-                  </span>
-                  <span>
-                    <CalendarDays size={14} />
-                    Delivery: {order.deliveryDate}
-                  </span>
-                </div>
+              <div className="order-number">
+                Order #{order.id}
               </div>
 
               <div className="order-financials">
@@ -733,6 +779,65 @@ function Orders() {
                   </strong>
                 </div>
               </div>
+            </div>
+
+            <div className="order-measurements-box">
+              <div className="order-measurements-heading">
+                <Ruler size={14} />
+                <span>Customer Measurements</span>
+              </div>
+
+              {order.customerMeasurements.length === 0 ? (
+                <p className="order-measurements-empty">
+                  No measurements saved for this customer.
+                </p>
+              ) : (
+                <div className="order-measurement-groups">
+                  {order.customerMeasurements.map((profile) => {
+                    const entries = Object.entries(
+                      profile.measurements || {}
+                    );
+
+                    return (
+                      <div
+                        className="order-measurement-group"
+                        key={profile.id}
+                      >
+                        <div className="order-measurement-garment">
+                          {profile.garmentName || "Garment"}
+                        </div>
+
+                        {entries.length === 0 ? (
+                          <p className="order-measurements-empty">
+                            No values recorded.
+                          </p>
+                        ) : (
+                          <div className="order-measurements-grid">
+                            {entries.map(([name, value]) => {
+                              const FieldIcon = getMeasurementIconComponent(
+                                getFieldIcon(profile.garmentTypeId, name)
+                              );
+
+                              return (
+                                <div
+                                  className="order-measurement-item"
+                                  key={name}
+                                >
+                                  <span>
+                                    <FieldIcon size={12} />
+                                    {name}
+                                  </span>
+                                  <strong>{value}</strong>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="order-card-bottom">

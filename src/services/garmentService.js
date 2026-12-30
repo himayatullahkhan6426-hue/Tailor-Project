@@ -1,5 +1,8 @@
 import db from "../database/localDb";
-import { ensureDefaultTemplates } from "./measurementTemplateService";
+import {
+  ensureDefaultTemplates,
+  saveMeasurementTemplate,
+} from "./measurementTemplateService";
 
 // Get all active garments
 export const getGarments = async () => {
@@ -13,7 +16,7 @@ export const getGarment = async (id) => {
   return await db.garmentTypes.get(id);
 };
 
-// Add garment
+// Add garment (optionally with custom measurement fields: [{ name, icon }])
 export const addGarment = async (garmentData) => {
   const garment = {
     name: garmentData.name.trim(),
@@ -25,20 +28,46 @@ export const addGarment = async (garmentData) => {
 
   const id = await db.garmentTypes.add(garment);
 
-  // Make sure a new garment immediately has measurement fields.
-  await ensureDefaultTemplates([{ id, name: garment.name }]);
+  if (
+    Array.isArray(garmentData.measurementFields) &&
+    garmentData.measurementFields.length > 0
+  ) {
+    await saveMeasurementTemplate(
+      id,
+      garmentData.measurementFields,
+      `${garment.name} Template`
+    );
+  } else {
+    // Make sure a new garment immediately has measurement fields.
+    await ensureDefaultTemplates([{ id, name: garment.name }]);
+  }
 
   return id;
 };
 
-// Update garment
+// Update garment (and optionally update its measurement template)
 export const updateGarment = async (id, garmentData) => {
-  return await db.garmentTypes.update(id, {
-    name: garmentData.name.trim(),
+  const name = garmentData.name.trim();
+
+  await db.garmentTypes.update(id, {
+    name,
     category: garmentData.category,
     description: garmentData.description?.trim() || "",
     updatedAt: new Date().toISOString(),
   });
+
+  if (
+    Array.isArray(garmentData.measurementFields) &&
+    garmentData.measurementFields.length > 0
+  ) {
+    await saveMeasurementTemplate(
+      id,
+      garmentData.measurementFields,
+      `${name} Template`
+    );
+  }
+
+  return id;
 };
 
 // Deactivate garment

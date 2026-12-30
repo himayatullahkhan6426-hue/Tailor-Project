@@ -1,217 +1,41 @@
 import db from "../database/localDb";
+import { normalizeTemplateFields } from "../utils/measurementIcons";
 
 const defaultTemplates = {
   "Shalwar Kameez": [
-    "Chest",
-    "Waist",
-    "Hip",
-    "Shoulder",
-    "Sleeve",
-    "Shirt Length",
-    "Trouser Length",
-    "Thigh",
-    "Bottom",
+    { name: "Chest", icon: "shirt" },
+    { name: "Waist", icon: "move-horizontal" },
+    { name: "Hip", icon: "move-horizontal" },
+    { name: "Shoulder", icon: "arrow-left-right" },
+    { name: "Sleeve", icon: "move-vertical" },
+    { name: "Shirt Length", icon: "arrow-up-down" },
+    { name: "Trouser Length", icon: "arrow-up-down" },
+    { name: "Thigh", icon: "maximize" },
+    { name: "Bottom", icon: "layers" },
   ],
 
   Kurta: [
-    "Chest",
-    "Waist",
-    "Hip",
-    "Shoulder",
-    "Sleeve",
-    "Kurta Length",
-    "Collar",
-  ],
-
-  Waistcoat: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Waistcoat Length",
-    "Armhole",
-  ],
-
-  Sherwani: [
-    "Chest",
-    "Waist",
-    "Hip",
-    "Shoulder",
-    "Sleeve",
-    "Sherwani Length",
-    "Collar",
-    "Armhole",
-  ],
-
-  "Prince Coat": [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Coat Length",
-    "Collar",
-    "Armhole",
-  ],
-
-  Achkan: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Achkan Length",
-    "Collar",
-  ],
-
-  "Formal Shirt": [
-    "Neck",
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Shirt Length",
-    "Cuff",
-  ],
-
-  "Dress Pant": [
-    "Waist",
-    "Hip",
-    "Thigh",
-    "Knee",
-    "Bottom",
-    "Trouser Length",
-    "Inseam",
-  ],
-
-  "Formal Suit": [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Jacket Length",
-    "Trouser Waist",
-    "Trouser Length",
-    "Thigh",
-    "Bottom",
-  ],
-
-  Blazer: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Blazer Length",
-    "Armhole",
-  ],
-
-  Tuxedo: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Jacket Length",
-    "Trouser Waist",
-    "Trouser Length",
-  ],
-
-  "Three-Piece Suit": [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Jacket Length",
-    "Waistcoat Length",
-    "Trouser Length",
-    "Thigh",
-    "Bottom",
-  ],
-
-  "Casual Shirt": [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Shirt Length",
-  ],
-
-  "Casual Pant": [
-    "Waist",
-    "Hip",
-    "Thigh",
-    "Knee",
-    "Bottom",
-    "Trouser Length",
-  ],
-
-  Jeans: [
-    "Waist",
-    "Hip",
-    "Thigh",
-    "Knee",
-    "Bottom",
-    "Inseam",
-    "Outseam",
-  ],
-
-  Shorts: [
-    "Waist",
-    "Hip",
-    "Thigh",
-    "Shorts Length",
-    "Bottom",
-  ],
-
-  "Polo Shirt": [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Polo Length",
-    "Collar",
-  ],
-
-  Coat: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Coat Length",
-    "Collar",
-  ],
-
-  Jacket: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Jacket Length",
-  ],
-
-  Overcoat: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Overcoat Length",
-    "Collar",
-  ],
-
-  Sweater: [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Sweater Length",
+    { name: "Chest", icon: "shirt" },
+    { name: "Waist", icon: "move-horizontal" },
+    { name: "Hip", icon: "move-horizontal" },
+    { name: "Shoulder", icon: "arrow-left-right" },
+    { name: "Sleeve", icon: "move-vertical" },
+    { name: "Kurta Length", icon: "arrow-up-down" },
+    { name: "Collar", icon: "circle" },
   ],
 };
 
 // Get default measurement fields
 export const getDefaultTemplate = (garmentName) => {
-  return defaultTemplates[garmentName] || [
-    "Chest",
-    "Waist",
-    "Shoulder",
-    "Sleeve",
-    "Length",
-  ];
+  return (
+    defaultTemplates[garmentName] || [
+      { name: "Chest", icon: "shirt" },
+      { name: "Waist", icon: "move-horizontal" },
+      { name: "Shoulder", icon: "arrow-left-right" },
+      { name: "Sleeve", icon: "move-vertical" },
+      { name: "Length", icon: "arrow-up-down" },
+    ]
+  );
 };
 
 // Seed a measurement template for every garment that does not have one yet.
@@ -256,22 +80,21 @@ export const getMeasurementTemplate = async (garmentTypeId) => {
     .first();
 
   if (savedTemplate) {
-    return savedTemplate.fields;
+    return normalizeTemplateFields(savedTemplate.fields);
   }
 
-  const garment = await db.garmentTypes.get(
-    Number(garmentTypeId)
-  );
+  const garment = await db.garmentTypes.get(Number(garmentTypeId));
 
   if (!garment) return [];
 
   return getDefaultTemplate(garment.name);
 };
 
-// Save custom measurement template
+// Save custom measurement template (accepts strings or { name, icon } objects)
 export const saveMeasurementTemplate = async (
   garmentTypeId,
-  fields
+  fields,
+  templateName = "Custom Template"
 ) => {
   const id = Number(garmentTypeId);
 
@@ -282,16 +105,13 @@ export const saveMeasurementTemplate = async (
 
   const templateData = {
     garmentTypeId: id,
-    name: "Custom Template",
-    fields: [...new Set(fields.map((field) => field.trim()).filter(Boolean))],
+    name: templateName,
+    fields: normalizeTemplateFields(fields),
     updatedAt: new Date().toISOString(),
   };
 
   if (existing) {
-    return await db.measurementTemplates.update(
-      existing.id,
-      templateData
-    );
+    return await db.measurementTemplates.update(existing.id, templateData);
   }
 
   return await db.measurementTemplates.add({

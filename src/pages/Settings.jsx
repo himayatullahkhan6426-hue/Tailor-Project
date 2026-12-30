@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -11,13 +10,10 @@ import {
   Upload,
   ShieldCheck,
   Plus,
-  Search,
   Shirt,
   Pencil,
   Trash2,
   X,
-  Scissors,
-  CheckCircle2,
 } from "lucide-react";
 
 import db from "../database/localDb";
@@ -32,6 +28,12 @@ import {
   updateGarment,
   deactivateGarment,
 } from "../services/garmentService";
+import { getDefaultTemplate } from "../services/measurementTemplateService";
+import {
+  MEASUREMENT_ICONS,
+  getMeasurementIconComponent,
+  normalizeTemplateFields,
+} from "../utils/measurementIcons";
 
 import "../styles/Settings.css";
 
@@ -48,7 +50,7 @@ const defaultPreferences = {
   reminderDays: "1",
 };
 
-const categories = ["All", "Traditional", "Formal", "Casual", "Outerwear"];
+const createEmptyField = () => ({ name: "", icon: "ruler" });
 
 export default function Settings() {
   const settingsRecords = useLiveQuery(
@@ -58,6 +60,11 @@ export default function Settings() {
   );
 
   const garments = useLiveQuery(() => getGarments(), [], []);
+  const templates = useLiveQuery(
+    () => db.measurementTemplates.toArray(),
+    [],
+    []
+  );
 
   const [shop, setShop] = useState(defaultShop);
   const [preferences, setPreferences] = useState(defaultPreferences);
@@ -67,16 +74,16 @@ export default function Settings() {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [activeCategory, setActiveCategory] = useState("All");
   const [showGarmentModal, setShowGarmentModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [savingGarment, setSavingGarment] = useState(false);
+  const [openIconPickerIndex, setOpenIconPickerIndex] = useState(null);
 
   const [garmentForm, setGarmentForm] = useState({
     name: "",
     category: "Traditional",
     description: "",
+    measurements: [createEmptyField()],
   });
 
   const fileInputRef = useRef(null);
@@ -102,6 +109,22 @@ export default function Settings() {
       ...(preferencesRecord?.value || {}),
     });
   }, [settingsRecords]);
+
+  const templateByGarmentId = useMemo(() => {
+    const map = new Map();
+    (templates || []).forEach((template) => {
+      map.set(Number(template.garmentTypeId), template);
+    });
+    return map;
+  }, [templates]);
+
+  const getGarmentFields = (garment) => {
+    const template = templateByGarmentId.get(Number(garment.id));
+    if (template?.fields?.length) {
+      return normalizeTemplateFields(template.fields);
+    }
+    return normalizeTemplateFields(getDefaultTemplate(garment.name));
+  };
 
   const showMessage = (text) => {
     setMessage(text);
@@ -208,59 +231,73 @@ export default function Settings() {
 
   // GARMENT MANAGEMENT
 
-  const filteredGarments = useMemo(() => {
-    const list = garments || [];
-    const searchTerm = search.toLowerCase().trim();
-
-    return list.filter((garment) => {
-      const matchesCategory =
-        activeCategory === "All" ||
-        garment.category === activeCategory;
-
-      const matchesSearch =
-        garment.name?.toLowerCase().includes(searchTerm) ||
-        garment.category?.toLowerCase().includes(searchTerm);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [garments, search, activeCategory]);
-
-  const availableCategories = new Set(
-    (garments || []).map((item) => item.category)
-  );
-
-  const getCategoryCount = (category) => {
-    const list = garments || [];
-
-    if (category === "All") return list.length;
-
-    return list.filter(
-      (item) => item.category === category
-    ).length;
-  };
-
   const openAddGarmentModal = () => {
     setEditingId(null);
+    setOpenIconPickerIndex(null);
 
     setGarmentForm({
       name: "",
       category: "Traditional",
       description: "",
+      measurements: [createEmptyField()],
     });
 
     setShowGarmentModal(true);
   };
 
   const openEditGarmentModal = (garment) => {
+    const existingFields = getGarmentFields(garment);
+
     setEditingId(garment.id);
+    setOpenIconPickerIndex(null);
 
     setGarmentForm({
       name: garment.name || "",
       category: garment.category || "Traditional",
       description: garment.description || "",
+      measurements:
+        existingFields.length > 0 ? existingFields : [createEmptyField()],
     });
 
     setShowGarmentModal(true);
+  };
+
+  const closeGarmentModal = () => {
+    if (savingGarment) return;
+    setShowGarmentModal(false);
+    setOpenIconPickerIndex(null);
+  };
+
+  const addMeasurementField = () => {
+    setGarmentForm((previous) => ({
+      ...previous,
+      measurements: [...previous.measurements, createEmptyField()],
+    }));
+  };
+
+  const updateMeasurementField = (index, key, value) => {
+    setGarmentForm((previous) => ({
+      ...previous,
+      measurements: previous.measurements.map((field, i) =>
+        i === index ? { ...field, [key]: value } : field
+      ),
+    }));
+  };
+
+  const removeMeasurementField = (index) => {
+    setGarmentForm((previous) => ({
+      ...previous,
+      measurements:
+        previous.measurements.length === 1
+          ? previous.measurements
+          : previous.measurements.filter((_, i) => i !== index),
+    }));
+
+    setOpenIconPickerIndex((current) => {
+      if (current === null) return null;
+      if (current === index) return null;
+      return current > index ? current - 1 : current;
+    });
   };
 
   const handleGarmentSubmit = async (event) => {
@@ -281,6 +318,13 @@ export default function Settings() {
       return;
     }
 
+    const cleanedFields = normalizeTemplateFields(garmentForm.measurements);
+
+    if (cleanedFields.length === 0) {
+      alert("Please add at least one measurement with a name.");
+      return;
+    }
+
     try {
       setSavingGarment(true);
 
@@ -288,6 +332,7 @@ export default function Settings() {
         name,
         category: garmentForm.category,
         description: garmentForm.description.trim(),
+        measurementFields: cleanedFields,
       };
 
       if (editingId !== null) {
@@ -298,6 +343,7 @@ export default function Settings() {
 
       setShowGarmentModal(false);
       setEditingId(null);
+      setOpenIconPickerIndex(null);
     } catch (error) {
       console.error("Garment save error:", error);
       alert("Unable to save garment. Please try again.");
@@ -540,20 +586,15 @@ export default function Settings() {
       {/* GARMENT MANAGEMENT */}
 
       <div className="settings-section settings-garments-section">
-        <div className="settings-section-heading">
-          <div className="settings-icon">
-            <Shirt size={20} />
-          </div>
-          <div>
-            <h3>Garment Management</h3>
-            <p>Manage the clothing types offered by your tailoring shop.</p>
-          </div>
-        </div>
-
-        <div className="garments-heading">
-          <div>
-            <h3>Available Garments</h3>
-            <p>Add, edit or remove your clothing types.</p>
+        <div className="settings-garments-header">
+          <div className="settings-section-heading">
+            <div className="settings-icon">
+              <Shirt size={20} />
+            </div>
+            <div>
+              <h3>Garment Management</h3>
+              <p>Manage garments and their measurement fields.</p>
+            </div>
           </div>
 
           <button
@@ -566,106 +607,70 @@ export default function Settings() {
           </button>
         </div>
 
-        <div className="garment-stats">
-          <div className="garment-stat-card">
-            <div className="garment-stat-icon purple">
-              <Shirt size={21} />
-            </div>
-            <div>
-              <span>Total Garments</span>
-              <h3>{garments?.length || 0}</h3>
-            </div>
-          </div>
-
-          <div className="garment-stat-card">
-            <div className="garment-stat-icon green">
-              <Scissors size={21} />
-            </div>
-            <div>
-              <span>Categories</span>
-              <h3>{availableCategories.size}</h3>
-            </div>
-          </div>
-
-          <div className="garment-stat-card">
-            <div className="garment-stat-icon blue">
-              <CheckCircle2 size={21} />
-            </div>
-            <div>
-              <span>Available Garments</span>
-              <h3>{garments?.length || 0}</h3>
-            </div>
-          </div>
-        </div>
-
-        <div className="garments-toolbar">
-          <div className="garment-search">
-            <Search size={19} />
-            <input
-              type="text"
-              placeholder="Search garments..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="garment-categories">
-          {categories.map((category) => (
-            <button
-              type="button"
-              key={category}
-              className={activeCategory === category ? "active" : ""}
-              onClick={() => setActiveCategory(category)}
-            >
-              {category}
-              <span>{getCategoryCount(category)}</span>
-            </button>
-          ))}
-        </div>
-
         <div className="garments-grid">
-          {filteredGarments.map((garment) => (
-            <div className="garment-card" key={garment.id}>
-              <div className="garment-card-top">
-                <div className="garment-card-icon">
-                  <Shirt size={24} />
+          {(garments || []).map((garment) => {
+            const garmentFields = getGarmentFields(garment);
+
+            return (
+              <div className="garment-card" key={garment.id}>
+                <div className="garment-card-top">
+                  <div className="garment-card-icon">
+                    <Shirt size={24} />
+                  </div>
+
+                  <span className="garment-category-label">
+                    {garment.category}
+                  </span>
                 </div>
 
-                <span className="garment-category-label">
-                  {garment.category}
-                </span>
+                <h3>{garment.name}</h3>
+                <p>{garment.description || "No description added."}</p>
+
+                {garmentFields.length > 0 && (
+                  <div className="garment-measurement-chips">
+                    {garmentFields.map((field) => {
+                      const FieldIcon = getMeasurementIconComponent(field.icon);
+
+                      return (
+                        <span
+                          className="garment-measurement-chip"
+                          key={field.name}
+                        >
+                          <FieldIcon size={12} />
+                          {field.name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="garment-card-actions">
+                  <button
+                    type="button"
+                    onClick={() => openEditGarmentModal(garment)}
+                  >
+                    <Pencil size={15} />
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    className="delete"
+                    onClick={() => deleteGarment(garment.id)}
+                  >
+                    <Trash2 size={15} />
+                    Delete
+                  </button>
+                </div>
               </div>
+            );
+          })}
 
-              <h3>{garment.name}</h3>
-              <p>{garment.description || "No description added."}</p>
-
-              <div className="garment-card-actions">
-                <button
-                  type="button"
-                  onClick={() => openEditGarmentModal(garment)}
-                >
-                  <Pencil size={15} />
-                  Edit
-                </button>
-
-                <button
-                  type="button"
-                  className="delete"
-                  onClick={() => deleteGarment(garment.id)}
-                >
-                  <Trash2 size={15} />
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {filteredGarments.length === 0 && (
+          {(garments || []).length === 0 && (
             <div className="garments-empty">
               <Shirt size={35} />
               <h3>No garments found</h3>
-              <p>Try another search or add a new garment.</p>
+              <p>Click Add Garment to create your first garment.</p>
             </div>
           )}
         </div>
@@ -676,7 +681,7 @@ export default function Settings() {
       {showGarmentModal && (
         <div
           className="garment-modal-overlay"
-          onClick={() => !savingGarment && setShowGarmentModal(false)}
+          onClick={closeGarmentModal}
         >
           <div
             className="garment-modal"
@@ -687,14 +692,15 @@ export default function Settings() {
                 <h3>
                   {editingId !== null ? "Edit Garment" : "Add Garment"}
                 </h3>
-                <p>Enter the garment details below.</p>
+                <p>Enter garment details, measurement names, and icons.</p>
               </div>
 
               <button
                 type="button"
                 className="garment-close-btn"
-                onClick={() => setShowGarmentModal(false)}
+                onClick={closeGarmentModal}
                 disabled={savingGarment}
+                aria-label="Close"
               >
                 <X size={21} />
               </button>
@@ -705,7 +711,7 @@ export default function Settings() {
                 <label>Garment Name *</label>
                 <input
                   type="text"
-                  placeholder="e.g. Shalwar Kameez"
+                  placeholder="e.g. Waistcoat"
                   value={garmentForm.name}
                   onChange={(event) =>
                     setGarmentForm({
@@ -740,7 +746,7 @@ export default function Settings() {
                 <label>Description</label>
                 <textarea
                   placeholder="Write a short description..."
-                  rows="3"
+                  rows="2"
                   value={garmentForm.description}
                   onChange={(event) =>
                     setGarmentForm({
@@ -751,11 +757,109 @@ export default function Settings() {
                 />
               </div>
 
+              <div className="garment-measurements-section">
+                <div className="garment-measurements-header">
+                  <div>
+                    <label>Measurements *</label>
+                    <span>Give each measurement a name and pick an icon.</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="garment-add-field-btn"
+                    onClick={addMeasurementField}
+                  >
+                    <Plus size={14} />
+                    Add Field
+                  </button>
+                </div>
+
+                <div className="garment-measurements-list">
+                  {garmentForm.measurements.map((field, index) => {
+                    const SelectedIcon = getMeasurementIconComponent(
+                      field.icon
+                    );
+                    const isPickerOpen = openIconPickerIndex === index;
+
+                    return (
+                      <div className="garment-measurement-item" key={index}>
+                        <div className="garment-measurement-row">
+                          <button
+                            type="button"
+                            className={`garment-icon-trigger ${
+                              isPickerOpen ? "open" : ""
+                            }`}
+                            onClick={() =>
+                              setOpenIconPickerIndex(
+                                isPickerOpen ? null : index
+                              )
+                            }
+                            title="Choose icon"
+                            aria-label={`Choose icon for measurement ${index + 1}`}
+                          >
+                            <SelectedIcon size={18} />
+                          </button>
+
+                          <input
+                            type="text"
+                            placeholder={`Measurement name (e.g. Chest)`}
+                            value={field.name}
+                            onChange={(event) =>
+                              updateMeasurementField(
+                                index,
+                                "name",
+                                event.target.value
+                              )
+                            }
+                            required
+                          />
+
+                          <button
+                            type="button"
+                            className="garment-remove-field-btn"
+                            onClick={() => removeMeasurementField(index)}
+                            disabled={garmentForm.measurements.length === 1}
+                            title="Remove measurement"
+                            aria-label={`Remove measurement ${index + 1}`}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+
+                        {isPickerOpen && (
+                          <div className="garment-icon-picker">
+                            {MEASUREMENT_ICONS.map(
+                              ({ id, label, Icon: OptionIcon }) => (
+                                <button
+                                  type="button"
+                                  key={id}
+                                  className={`garment-icon-option ${
+                                    field.icon === id ? "selected" : ""
+                                  }`}
+                                  onClick={() => {
+                                    updateMeasurementField(index, "icon", id);
+                                    setOpenIconPickerIndex(null);
+                                  }}
+                                  title={label}
+                                  aria-label={label}
+                                >
+                                  <OptionIcon size={17} />
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="garment-modal-actions">
                 <button
                   type="button"
                   className="garment-cancel-btn"
-                  onClick={() => setShowGarmentModal(false)}
+                  onClick={closeGarmentModal}
                   disabled={savingGarment}
                 >
                   Cancel

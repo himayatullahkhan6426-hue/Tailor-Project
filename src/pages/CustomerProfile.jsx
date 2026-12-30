@@ -8,20 +8,44 @@ import {
 } from "lucide-react";
 
 import db from "../database/localDb";
+import {
+  getMeasurementIconComponent,
+  guessDefaultMeasurementIcon,
+  normalizeTemplateFields,
+} from "../utils/measurementIcons";
 import "../styles/CustomerProfile.css";
 import "../styles/Orders.css";
 
 const defaultMeasurementFields = {
-  "Shalwar Kameez": ["Chest", "Waist", "Hip", "Shoulder", "Sleeve", "Shirt Length", "Trouser Length", "Thigh", "Bottom"],
-  Kurta: ["Chest", "Waist", "Hip", "Shoulder", "Sleeve", "Kurta Length", "Collar"],
-  Waistcoat: ["Chest", "Waist", "Shoulder", "Waistcoat Length", "Armhole"],
-  "Formal Shirt": ["Neck", "Chest", "Waist", "Shoulder", "Sleeve", "Shirt Length", "Cuff"],
-  "Formal Pant": ["Waist", "Hip", "Thigh", "Knee", "Bottom", "Trouser Length", "Inseam"],
-  "Formal Suit": ["Chest", "Waist", "Shoulder", "Sleeve", "Jacket Length", "Trouser Waist", "Trouser Length", "Thigh", "Bottom"],
-  Blazer: ["Chest", "Waist", "Shoulder", "Sleeve", "Blazer Length", "Armhole"],
+  "Shalwar Kameez": [
+    { name: "Chest", icon: "shirt" },
+    { name: "Waist", icon: "move-horizontal" },
+    { name: "Hip", icon: "move-horizontal" },
+    { name: "Shoulder", icon: "arrow-left-right" },
+    { name: "Sleeve", icon: "move-vertical" },
+    { name: "Shirt Length", icon: "arrow-up-down" },
+    { name: "Trouser Length", icon: "arrow-up-down" },
+    { name: "Thigh", icon: "maximize" },
+    { name: "Bottom", icon: "layers" },
+  ],
+  Kurta: [
+    { name: "Chest", icon: "shirt" },
+    { name: "Waist", icon: "move-horizontal" },
+    { name: "Hip", icon: "move-horizontal" },
+    { name: "Shoulder", icon: "arrow-left-right" },
+    { name: "Sleeve", icon: "move-vertical" },
+    { name: "Kurta Length", icon: "arrow-up-down" },
+    { name: "Collar", icon: "circle" },
+  ],
 };
 
-const fallbackFields = ["Chest", "Waist", "Hip", "Shoulder", "Sleeve", "Length"];
+const fallbackFields = [
+  { name: "Chest", icon: "shirt" },
+  { name: "Waist", icon: "move-horizontal" },
+  { name: "Shoulder", icon: "arrow-left-right" },
+  { name: "Sleeve", icon: "move-vertical" },
+  { name: "Length", icon: "arrow-up-down" },
+];
 const orderStatuses = ["Pending", "In Progress", "Ready", "Delivered"];
 
 function getToday() {
@@ -40,15 +64,10 @@ function getOrderTotal(items) {
 
 function getTemplateFields(template, garmentName) {
   const templateFields = template?.fields || template?.measurements;
+  const normalized = normalizeTemplateFields(templateFields);
 
-  if (Array.isArray(templateFields)) {
-    return templateFields
-      .map((field) => typeof field === "string" ? field : field?.name || field?.label)
-      .filter(Boolean);
-  }
-
-  if (templateFields && typeof templateFields === "object") {
-    return Object.keys(templateFields);
+  if (normalized.length > 0) {
+    return normalized;
   }
 
   return defaultMeasurementFields[garmentName] || fallbackFields;
@@ -156,11 +175,37 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
     ? getTemplateFields(selectedTemplate, selectedGarment.name)
     : [];
 
+  const getFieldIcon = (garmentTypeId, fieldName) => {
+    const template = templates.find(
+      (item) => String(item.garmentTypeId) === String(garmentTypeId)
+    );
+    const garment = garments.find(
+      (item) => String(item.id) === String(garmentTypeId)
+    );
+    const list = getTemplateFields(template, garment?.name);
+    const match = list.find(
+      (item) => item.name.toLowerCase() === String(fieldName).toLowerCase()
+    );
+    return match?.icon || guessDefaultMeasurementIcon(fieldName);
+  };
+
   const fields = editingProfile
-    ? Array.from(new Set([
-        ...Object.keys(editingProfile.measurements || {}),
-        ...templateFields,
-      ]))
+    ? (() => {
+        const map = new Map();
+        templateFields.forEach((field) => {
+          map.set(field.name.toLowerCase(), field);
+        });
+        Object.keys(editingProfile.measurements || {}).forEach((name) => {
+          const key = name.toLowerCase();
+          if (!map.has(key)) {
+            map.set(key, {
+              name,
+              icon: guessDefaultMeasurementIcon(name),
+            });
+          }
+        });
+        return Array.from(map.values());
+      })()
     : templateFields;
 
   // Display old advance payments even if they do not yet have payment records.
@@ -281,7 +326,7 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
     if (!customer || !selectedGarment || saving) return;
 
     const measurementValues = Object.fromEntries(
-      fields.map((field) => [field, values[field]?.trim() || "—"])
+      fields.map((field) => [field.name, values[field.name]?.trim() || "—"])
     );
 
     try {
@@ -626,12 +671,20 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
                     </div>
 
                     <div className="profile-measurement-grid">
-                      {Object.entries(profile.measurements || {}).map(([name, value]) => (
-                        <div className="profile-measurement-value" key={name}>
-                          <span>{name}</span>
-                          <strong>{value}</strong>
-                        </div>
-                      ))}
+                      {Object.entries(profile.measurements || {}).map(([name, value]) => {
+                        const FieldIcon = getMeasurementIconComponent(
+                          getFieldIcon(garment.garmentId, name)
+                        );
+                        return (
+                          <div className="profile-measurement-value" key={name}>
+                            <span className="profile-measurement-label">
+                              <FieldIcon size={13} />
+                              {name}
+                            </span>
+                            <strong>{value}</strong>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="profile-record-actions">
@@ -785,19 +838,25 @@ export default function CustomerProfile({ customerId, onBack, onEdit }) {
 
               {fields.length > 0 ? (
                 <div className="profile-input-grid">
-                  {fields.map((field) => (
-                    <label key={field}>
-                      {field}
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.25"
-                        placeholder="Enter value"
-                        value={values[field] || ""}
-                        onChange={(e) => updateMeasurement(field, e.target.value)}
-                      />
-                    </label>
-                  ))}
+                  {fields.map((field) => {
+                    const FieldIcon = getMeasurementIconComponent(field.icon);
+                    return (
+                      <label key={field.name}>
+                        <span className="profile-measurement-label">
+                          <FieldIcon size={14} />
+                          {field.name}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.25"
+                          placeholder="Enter value"
+                          value={values[field.name] || ""}
+                          onChange={(e) => updateMeasurement(field.name, e.target.value)}
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
               ) : (
                 <p>Select a garment to see its measurement fields.</p>

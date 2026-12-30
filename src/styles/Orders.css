@@ -147,14 +147,22 @@
 .order-card {
   padding: 18px;
   background: white;
-  border: 1px solid #eeeef3;
+  border: 2.5px solid #000000;
   border-radius: 12px;
 }
 
 .order-card-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.order-card-left {
   display: flex;
   align-items: flex-start;
   gap: 13px;
+  min-width: 0;
 }
 
 .order-card-icon {
@@ -186,10 +194,16 @@
 }
 
 .order-number {
-  display: inline-block;
-  margin-top: 5px;
-  color: #9295a5;
-  font-size: 11px;
+  justify-self: center;
+  text-align: center;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #f5f2ff;
+  color: #20243a;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
 }
 
 .order-status {
@@ -236,8 +250,8 @@
 
 .order-financials {
   display: flex;
+  justify-content: flex-end;
   gap: 24px;
-  margin-left: auto;
 }
 
 .order-financials div {
@@ -257,6 +271,101 @@
 
 .order-financials .order-unpaid {
   color: #d65a5a;
+}
+
+.order-measurements-box {
+  margin-top: 15px;
+  padding: 13px 14px;
+  border: 1px solid #ebe6fa;
+  border-radius: 10px;
+  background: #faf9fd;
+}
+
+.order-measurements-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: #5b439e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.order-measurements-heading svg {
+  color: #7653d6;
+  flex-shrink: 0;
+}
+
+.order-measurements-empty {
+  margin: 0;
+  color: #8f92a3;
+  font-size: 11px;
+}
+
+.order-measurement-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-measurement-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.order-measurement-group + .order-measurement-group {
+  padding-top: 10px;
+  border-top: 1px solid #ece8f6;
+}
+
+.order-measurement-garment {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #eee8ff;
+  color: #6b4ac7;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.order-measurements-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 7px;
+}
+
+.order-measurement-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #efedf5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.order-measurement-item span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #7e8192;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-measurement-item span svg {
+  color: #7653d6;
+  flex-shrink: 0;
+}
+
+.order-measurement-item strong {
+  color: #20243a;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .order-card-bottom {
@@ -623,13 +732,19 @@
   }
 
   .order-card-main {
-    flex-wrap: wrap;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .order-number {
+    justify-self: center;
+    font-size: 18px;
   }
 
   .order-financials {
     width: 100%;
-    margin: 8px 0 0 56px;
-    justify-content: flex-start;
+    margin: 0;
+    justify-content: space-between;
   }
 }
 
@@ -673,6 +788,12 @@
     padding: 14px;
   }
 
+  .order-number {
+    width: 100%;
+    font-size: 18px;
+    padding: 7px 12px;
+  }
+
   .order-financials {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -686,6 +807,16 @@
   .order-financials strong {
     font-size: 11px;
     overflow-wrap: anywhere;
+  }
+
+  .order-measurements-box {
+    padding: 11px;
+    margin-top: 12px;
+  }
+
+  .order-measurements-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .order-card-bottom {

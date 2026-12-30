@@ -306,29 +306,20 @@
   margin-top: 25px;
 }
 
-.settings-garments-section .garments-heading {
+.settings-garments-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  margin: 25px 0;
+  margin-bottom: 22px;
 }
 
-.settings-garments-section .garments-heading h3 {
-  margin: 0 0 7px;
-  font-size: 18px;
-  font-weight: 750;
-  color: #20243a;
-}
-
-.settings-garments-section .garments-heading p {
-  margin: 0;
-  color: #85899a;
-  font-size: 13px;
+.settings-garments-header .settings-section-heading {
+  margin-bottom: 0;
 }
 
 .garment-add-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -341,134 +332,12 @@
   font-weight: 650;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .garment-add-btn:hover,
 .garment-save-btn:hover {
   background: #6341c2;
-}
-
-.garment-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 17px;
-  margin-bottom: 25px;
-}
-
-.garment-stat-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  padding: 19px;
-  background: white;
-  border: 1px solid #eeeef3;
-  border-radius: 12px;
-}
-
-.garment-stat-icon {
-  width: 45px;
-  height: 45px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-}
-
-.garment-stat-icon.purple {
-  color: #7653d6;
-  background: #f0ebff;
-}
-
-.garment-stat-icon.green {
-  color: #159b70;
-  background: #e5f8f0;
-}
-
-.garment-stat-icon.blue {
-  color: #3685d8;
-  background: #e9f3ff;
-}
-
-.garment-stat-card span {
-  display: block;
-  color: #85899a;
-  font-size: 12px;
-  margin-bottom: 5px;
-}
-
-.garment-stat-card h3 {
-  margin: 0;
-  font-size: 23px;
-  font-weight: 750;
-}
-
-.garments-toolbar {
-  margin-bottom: 17px;
-}
-
-.garment-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 430px;
-  padding: 0 14px;
-  height: 45px;
-  background: white;
-  border: 1px solid #e8e8ef;
-  border-radius: 9px;
-  color: #9295a5;
-}
-
-.garment-search:focus-within {
-  border-color: #7653d6;
-}
-
-.garment-search input {
-  width: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: #20243a;
-  font-size: 13px;
-}
-
-.garment-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin-bottom: 20px;
-}
-
-.garment-categories button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid #e9e8ef;
-  border-radius: 8px;
-  background: white;
-  color: #707487;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.garment-categories button span {
-  padding: 2px 6px;
-  background: #f0eff5;
-  border-radius: 5px;
-  font-size: 10px;
-}
-
-.garment-categories button.active {
-  background: #f1edff;
-  border-color: #d8ccff;
-  color: #7653d6;
-  font-weight: 650;
-}
-
-.garment-categories button.active span {
-  background: #e2d9ff;
 }
 
 .garments-grid {
@@ -478,6 +347,8 @@
 }
 
 .garment-card {
+  display: flex;
+  flex-direction: column;
   padding: 17px;
   background: white;
   border: 1px solid #eeeef3;
@@ -528,17 +399,36 @@
 }
 
 .garment-card p {
-  min-height: 34px;
-  margin: 0 0 17px;
+  margin: 0 0 13px;
   color: #85899a;
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+.garment-measurement-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.garment-measurement-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #f7f5ff;
+  color: #5b439e;
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .garment-card-actions {
   display: flex;
   gap: 9px;
+  margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid #f0eff4;
 }
@@ -603,7 +493,7 @@
 
 .garment-modal {
   width: 100%;
-  max-width: 470px;
+  max-width: 560px;
   max-height: 90vh;
   overflow-y: auto;
   padding: 23px;
@@ -679,6 +569,173 @@
   resize: vertical;
 }
 
+/* MEASUREMENT BUILDER IN GARMENT MODAL */
+
+.garment-measurements-section {
+  margin-top: 6px;
+  padding: 15px;
+  border: 1px solid #ece9f5;
+  border-radius: 11px;
+  background: #faf9fd;
+}
+
+.garment-measurements-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.garment-measurements-header label {
+  display: block;
+  color: #3b3d50;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+
+.garment-measurements-header span {
+  display: block;
+  color: #85899a;
+  font-size: 11px;
+}
+
+.garment-add-field-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border: 1px solid #dcd3ff;
+  border-radius: 8px;
+  background: #f1edff;
+  color: #7653d6;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.garment-add-field-btn:hover {
+  background: #7653d6;
+  border-color: #7653d6;
+  color: #ffffff;
+}
+
+.garment-measurements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.garment-measurement-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.garment-measurement-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.garment-icon-trigger {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e2dcf5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #7653d6;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.garment-icon-trigger:hover,
+.garment-icon-trigger.open {
+  border-color: #7653d6;
+  background: #f1edff;
+}
+
+.garment-measurement-row input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #e6e5ec;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #303247;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.garment-measurement-row input:focus {
+  border-color: #7653d6;
+}
+
+.garment-remove-field-btn {
+  width: 38px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #f2dada;
+  border-radius: 8px;
+  background: #fff5f5;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+.garment-remove-field-btn:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
+.garment-remove-field-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.garment-icon-picker {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #e5e0f4;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.garment-icon-option {
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #eceaf2;
+  border-radius: 7px;
+  background: #faf9fd;
+  color: #5b5870;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.garment-icon-option:hover {
+  background: #f1edff;
+  border-color: #c8b8f3;
+  color: #7653d6;
+}
+
+.garment-icon-option.selected {
+  background: #7653d6;
+  border-color: #7653d6;
+  color: #ffffff;
+}
+
 .garment-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -712,11 +769,6 @@
   .garments-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .garment-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
 }
 
 @media (max-width: 650px) {
@@ -724,58 +776,17 @@
     margin-top: 18px;
   }
 
-  .settings-garments-section .garments-heading {
+  .settings-garments-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
-    margin: 18px 0;
-  }
-
-  .settings-garments-section .garments-heading h3 {
-    font-size: 15px;
-    margin-bottom: 4px;
-  }
-
-  .settings-garments-section .garments-heading p {
-    max-width: none;
-    font-size: 12px;
-    line-height: 1.45;
+    gap: 13px;
+    margin-bottom: 18px;
   }
 
   .garment-add-btn {
     width: 100%;
     padding: 11px 14px;
     font-size: 13px;
-  }
-
-  .garment-stats {
-    grid-template-columns: 1fr;
-    gap: 9px;
-    margin-bottom: 18px;
-  }
-
-  .garment-stat-card {
-    padding: 12px 14px;
-    gap: 12px;
-  }
-
-  .garment-stat-icon {
-    width: 38px;
-    height: 38px;
-  }
-
-  .garment-stat-card h3 {
-    font-size: 18px;
-  }
-
-  .garments-toolbar {
-    margin-bottom: 13px;
-  }
-
-  .garment-search {
-    width: 100%;
-    max-width: none;
-    height: 42px;
   }
 
   .garments-grid {
@@ -792,23 +803,31 @@
     font-size: 12px;
   }
 
-  .garment-categories {
-    gap: 6px;
-    margin-bottom: 16px;
-  }
-
-  .garment-categories button {
-    padding: 7px 10px;
-    font-size: 11px;
-    gap: 6px;
-  }
-
   .garment-modal-overlay {
     padding: 12px;
   }
 
   .garment-modal {
     padding: 18px;
+  }
+
+  .garment-measurements-section {
+    padding: 12px;
+  }
+
+  .garment-measurements-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .garment-add-field-btn {
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  .garment-icon-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .garment-modal-actions {
