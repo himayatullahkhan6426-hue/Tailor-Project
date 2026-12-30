@@ -105,20 +105,6 @@ const getDeliveryLabel = (dateValue) => {
   return formatDate(dateValue);
 };
 
-const getStatusColor = (status) => {
-  const normalized = String(status || "").toLowerCase();
-
-  if (normalized === "ready" || normalized === "delivered") {
-    return "green";
-  }
-
-  if (normalized === "pending" || normalized === "cancelled") {
-    return "orange";
-  }
-
-  return "blue";
-};
-
 const getGarmentNames = (items = []) => {
   if (!items.length) return "No garment details";
 
@@ -172,6 +158,11 @@ function Dashboard() {
         db.payments.toArray(),
         db.orderItems.toArray(),
       ]);
+
+    const pendingOrders = orders.filter(
+      (order) =>
+        String(order.status || "").toLowerCase() === "pending"
+    );
 
     const activeOrders = orders.filter((order) =>
       ["pending", "in progress"].includes(
@@ -230,20 +221,6 @@ function Dashboard() {
       0
     );
 
-    const recentOrders = [...orders]
-      .sort(
-        (a, b) =>
-          new Date(b.orderDate || b.createdAt || 0) -
-          new Date(a.orderDate || a.createdAt || 0)
-      )
-      .slice(0, 5)
-      .map((order) => ({
-        ...order,
-        items: orderItems.filter(
-          (item) => Number(item.orderId) === Number(order.id)
-        ),
-      }));
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -282,13 +259,13 @@ function Dashboard() {
       orderItems,
       stats: {
         totalCustomers: customers.length,
+        pendingOrders: pendingOrders.length,
         activeOrders: activeOrders.length,
         readyOrders: readyOrders.length,
         totalUnpaid,
         totalCollected,
         totalOrders: orders.length,
       },
-      recentOrders,
       upcomingDeliveries,
     };
   }, []);
@@ -448,7 +425,6 @@ function Dashboard() {
     `${monthNames[Number(selectedMonth) - 1] || ""} ${selectedYear}`.trim();
 
   const stats = dashboardData?.stats;
-  const recentOrders = dashboardData?.recentOrders || [];
   const deliveries = dashboardData?.upcomingDeliveries || [];
 
   const statistics = [
@@ -458,6 +434,13 @@ function Dashboard() {
       icon: Users,
       color: "purple",
       detail: "Registered customers",
+    },
+    {
+      label: "Pending Orders",
+      value: stats?.pendingOrders ?? 0,
+      icon: Clock,
+      color: "amber",
+      detail: "Waiting to start",
     },
     {
       label: "Active Orders",
@@ -492,9 +475,9 @@ function Dashboard() {
             <div className="stat-card" key={label}>
               <div className="stat-top">
                 <div className={`stat-icon ${color}`}>
-                  <Icon size={21} />
+                  <Icon size={18} />
                 </div>
-                <MoreHorizontal size={20} className="muted-icon" />
+                <MoreHorizontal size={16} className="muted-icon" />
               </div>
 
               <h3>
@@ -512,117 +495,8 @@ function Dashboard() {
         )}
       </section>
 
-      {/* Recent Orders and Upcoming Deliveries */}
+      {/* Upcoming Deliveries */}
       <div className="dashboard-columns">
-        <section className="content-card orders-card">
-          <div className="card-heading">
-            <div>
-              <h2>Recent Orders</h2>
-              <p>Latest tailoring orders</p>
-            </div>
-
-            <button
-              className="view-all"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent("tailordesk:navigate", {
-                    detail: "Orders",
-                  })
-                )
-              }
-            >
-              View All <ChevronRight size={16} />
-            </button>
-          </div>
-
-          <div className="orders-table-wrapper">
-            <table className="orders-table">
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>Customer</th>
-                  <th>Garment</th>
-                  <th>Delivery</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {!dashboardData ? (
-                  <tr>
-                    <td colSpan="5" className="empty-state">
-                      Loading orders...
-                    </td>
-                  </tr>
-                ) : recentOrders.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="empty-state">
-                      No orders yet. Create your first order.
-                    </td>
-                  </tr>
-                ) : (
-                  recentOrders.map((order) => (
-                    <tr key={order.id}>
-                      <td className="order-id">#{order.id}</td>
-                      <td className="customer-name">
-                        {order.customerName ||
-                          order.customer ||
-                          "Customer"}
-                      </td>
-                      <td>{getGarmentNames(order.items)}</td>
-                      <td>{formatDate(order.deliveryDate)}</td>
-                      <td>
-                        <span
-                          className={`status-badge ${getStatusColor(
-                            order.status
-                          )}`}
-                        >
-                          {order.status || "Pending"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mobile-orders">
-            {!dashboardData ? (
-              <div className="mobile-order">Loading orders...</div>
-            ) : recentOrders.length === 0 ? (
-              <div className="mobile-order">No orders yet.</div>
-            ) : (
-              recentOrders.map((order) => (
-                <div className="mobile-order" key={order.id}>
-                  <div className="mobile-order-top">
-                    <strong>
-                      {order.customerName ||
-                        order.customer ||
-                        "Customer"}
-                    </strong>
-
-                    <span
-                      className={`status-badge ${getStatusColor(
-                        order.status
-                      )}`}
-                    >
-                      {order.status || "Pending"}
-                    </span>
-                  </div>
-
-                  <div className="mobile-order-bottom">
-                    <span>
-                      #{order.id} · {getGarmentNames(order.items)}
-                    </span>
-                    <span>{formatDate(order.deliveryDate)}</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
         <section className="content-card deliveries-card">
           <div className="card-heading">
             <div>

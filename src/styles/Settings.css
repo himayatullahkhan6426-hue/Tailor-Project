@@ -7,22 +7,6 @@
   padding-bottom: 30px;
 }
 
-.settings-heading {
-  margin-bottom: 24px;
-}
-
-.settings-heading h2 {
-  font-size: 24px;
-  color: #20243a;
-  margin: 0 0 6px;
-}
-
-.settings-heading p {
-  color: #85899a;
-  font-size: 14px;
-  margin: 0;
-}
-
 .settings-success {
   display: flex;
   align-items: center;
@@ -204,19 +188,6 @@
 @media (max-width: 700px) {
   .settings-page {
     padding-bottom: 16px;
-  }
-
-  .settings-heading {
-    margin-bottom: 16px;
-  }
-
-  .settings-heading h2 {
-    font-size: 20px;
-  }
-
-  .settings-heading p {
-    font-size: 12px;
-    line-height: 1.5;
   }
 
   .settings-success {
