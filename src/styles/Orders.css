@@ -69,6 +69,12 @@
   overflow-wrap: anywhere;
 }
 
+.order-unpaid-stat-card {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  width: 100%;
+}
+
 .orders-toolbar {
   margin-bottom: 15px;
 }
@@ -145,10 +151,10 @@
 }
 
 .order-card {
-  padding: 18px;
+  padding: 15px;
   background: white;
-  border: 2.5px solid #000000;
-  border-radius: 12px;
+  border: 1px solid #000000;
+  border-radius: 10px;
 }
 
 .order-card-main {
@@ -196,14 +202,22 @@
 .order-number {
   justify-self: center;
   text-align: center;
-  padding: 6px 14px;
+  padding: 7px 12px;
   border-radius: 8px;
   background: #f5f2ff;
   color: #20243a;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
   white-space: nowrap;
+}
+
+.order-identifiers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .order-status {
@@ -737,8 +751,8 @@
   }
 
   .order-number {
-    justify-self: center;
-    font-size: 18px;
+    font-size: 17px;
+    padding: 7px 12px;
   }
 
   .order-financials {
@@ -750,12 +764,21 @@
 
 @media (max-width: 650px) {
   .orders-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 9px;
+    margin-bottom: 16px;
   }
 
   .order-stat-card {
-    gap: 9px;
-    padding: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .order-unpaid-stat-card {
+    flex-direction: row;
+    align-items: center;
   }
 
   .order-stat-icon {
@@ -776,25 +799,43 @@
   }
 
   .order-status-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
 
   .order-status-tabs button {
+    justify-content: center;
+    min-width: 0;
     padding: 8px 10px;
     gap: 6px;
   }
 
   .order-card {
-    padding: 14px;
+    padding: 12px;
+    border-width: 1px;
+  }
+
+  .order-card-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .order-card-left {
+    grid-column: 1 / -1;
   }
 
   .order-number {
-    width: 100%;
-    font-size: 18px;
-    padding: 7px 12px;
+    width: auto;
+  }
+
+  .order-identifiers {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    min-width: 0;
   }
 
   .order-financials {
+    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
@@ -826,18 +867,26 @@
 
   .order-card-actions {
     width: 100%;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(92px, 1fr) minmax(116px, 1.25fr) auto 36px;
+    gap: 5px;
   }
 
   .order-card-actions select,
   .order-card-actions button {
     height: 36px;
-    font-size: 11px;
+    min-width: 0;
+    padding: 0 5px;
+    font-size: 10px;
   }
 
   .order-card-actions select {
-    flex: 1;
-    min-width: 110px;
+    width: 100%;
+  }
+
+  .order-card-actions .order-delete-btn {
+    width: 36px;
+    padding: 0;
   }
 
   .order-payment-summary {

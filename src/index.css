@@ -436,6 +436,49 @@ button {
   margin-top: 4px;
 }
 
+.dashboard-unpaid-stat {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.dashboard-unpaid-stat .stat-top {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  margin-bottom: 0;
+}
+
+.dashboard-unpaid-stat .stat-top .muted-icon {
+  display: none;
+}
+
+.dashboard-unpaid-stat h3,
+.dashboard-unpaid-stat > strong,
+.dashboard-unpaid-stat .stat-detail {
+  grid-column: 2;
+}
+
+.dashboard-unpaid-stat h3 {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-self: end;
+  text-align: right;
+}
+
+.dashboard-unpaid-stat > strong {
+  grid-row: 1;
+  align-self: end;
+}
+
+.dashboard-unpaid-stat .stat-detail {
+  grid-row: 2;
+  align-self: start;
+  margin-top: 0;
+}
+
 /* SECTIONS */
 
 .card-heading h2 {
@@ -713,9 +756,10 @@ button {
   }
 
   .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
     margin-bottom: 20px;
+    overflow-x: hidden;
   }
 
   .stat-card {

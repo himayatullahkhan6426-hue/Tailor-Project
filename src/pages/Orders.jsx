@@ -691,7 +691,7 @@ function Orders() {
           </div>
         </div>
 
-        <div className="order-stat-card">
+        <div className="order-stat-card order-unpaid-stat-card">
           <div className="order-stat-icon blue">
             <Package size={21} />
           </div>
@@ -756,11 +756,19 @@ function Orders() {
                       Delivery: {order.deliveryDate}
                     </span>
                   </div>
+
                 </div>
               </div>
 
-              <div className="order-number">
-                Order #{order.id}
+              <div className="order-identifiers">
+                <div className="order-number">Order #{order.id}</div>
+                <div className="order-items-preview">
+                  {order.items.map((item, index) => (
+                    <span key={item.id || index}>
+                      {item.garmentName || "Garment"} × {item.quantity}
+                    </span>
+                  ))}
+                </div>
               </div>
 
               <div className="order-financials">
@@ -779,6 +787,7 @@ function Orders() {
                   </strong>
                 </div>
               </div>
+
             </div>
 
             <div className="order-measurements-box">
@@ -841,14 +850,6 @@ function Orders() {
             </div>
 
             <div className="order-card-bottom">
-              <div className="order-items-preview">
-                {order.items.map((item, index) => (
-                  <span key={item.id || index}>
-                    {item.garmentName || "Garment"} × {item.quantity}
-                  </span>
-                ))}
-              </div>
-
               <div className="order-card-actions">
                 <select
                   aria-label="Change order status"

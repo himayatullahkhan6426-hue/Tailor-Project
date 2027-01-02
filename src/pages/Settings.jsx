@@ -4,7 +4,6 @@ import {
   Ruler,
   ClipboardList,
   Database,
-  Save,
   Download,
   Upload,
   ShieldCheck,
@@ -196,13 +195,21 @@ export default function Settings() {
     setMessage(text);
   };
 
-  const updatePreferences = (event) => {
+  const updatePreferences = async (event) => {
     const { name, value } = event.target;
-
-    setPreferences((previous) => ({
-      ...previous,
+    const nextPreferences = {
+      ...preferences,
       [name]: value,
-    }));
+    };
+
+    setPreferences(nextPreferences);
+
+    try {
+      await saveSettingRecord("preferences", nextPreferences);
+      showMessage("Settings saved automatically.");
+    } catch (error) {
+      alert(error.message || "Unable to save settings.");
+    }
   };
 
   const saveSettingRecord = async (key, value) => {
@@ -215,25 +222,6 @@ export default function Settings() {
       await db.settings.update(existing.id, { value });
     } else {
       await db.settings.add({ key, value });
-    }
-  };
-
-  const saveSettings = async (event) => {
-    event.preventDefault();
-
-    setSaving(true);
-    setMessage("");
-
-    try {
-      await db.transaction("rw", db.settings, async () => {
-        await saveSettingRecord("preferences", preferences);
-      });
-
-      showMessage("Settings saved successfully!");
-    } catch (error) {
-      alert(error.message || "Unable to save settings.");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -470,10 +458,10 @@ export default function Settings() {
         </div>
       </div>
 
-      <form onSubmit={saveSettings}>
+      <div>
         {/* MEASUREMENT PREFERENCES */}
 
-        <div className="settings-section">
+        <div className="settings-section measurement-preferences-section">
           <div className="settings-section-heading">
             <div className="settings-icon">
               <Ruler size={20} />
@@ -513,7 +501,7 @@ export default function Settings() {
 
         {/* ORDER PREFERENCES */}
 
-        <div className="settings-section">
+        <div className="settings-section order-preferences-section">
           <div className="settings-section-heading">
             <div className="settings-icon">
               <ClipboardList size={20} />
@@ -541,17 +529,7 @@ export default function Settings() {
           </div>
         </div>
 
-        <div className="settings-save-area">
-          <button
-            type="submit"
-            className="settings-save-btn"
-            disabled={saving || !settingsRecords}
-          >
-            <Save size={18} />
-            {saving ? "Saving..." : "Save Settings"}
-          </button>
-        </div>
-      </form>
+      </div>
 
       {/* GARMENT MANAGEMENT */}
 
@@ -657,17 +635,6 @@ export default function Settings() {
             <h3>Data Backup & Restore</h3>
             <p>
               Protect your customers, measurements, orders, and payments.
-            </p>
-          </div>
-        </div>
-
-        <div className="settings-backup-info">
-          <ShieldCheck size={22} />
-          <div>
-            <strong>Local Data Protection</strong>
-            <p>
-              Export your database to a JSON file. Import a backup to
-              restore your records on this or another device.
             </p>
           </div>
         </div>

@@ -24,8 +24,6 @@ import {
   WifiOff,
   Clock,
   ChevronRight,
-  TrendingUp,
-  ShoppingBag,
   CheckCircle,
   AlertCircle,
 } from "lucide-react";
@@ -472,7 +470,10 @@ function Dashboard() {
       <section className="stats-grid">
         {statistics.map(
           ({ label, value, icon: Icon, color, detail }) => (
-            <div className="stat-card" key={label}>
+            <div
+              className={`stat-card ${label === "Total Unpaid" ? "dashboard-unpaid-stat" : ""}`}
+              key={label}
+            >
               <div className="stat-top">
                 <div className={`stat-icon ${color}`}>
                   <Icon size={18} />
@@ -615,44 +616,6 @@ function Dashboard() {
           </div>
         ) : (
           <>
-            <div className="reports-stats">
-              <div className="report-stat-card">
-                <div className="report-stat-icon purple">
-                  <ShoppingBag size={21} />
-                </div>
-                <span>Total Orders</span>
-                <h3>{report.totalOrders}</h3>
-                <small>{selectedMonthLabel}</small>
-              </div>
-
-              <div className="report-stat-card">
-                <div className="report-stat-icon green">
-                  <Wallet size={21} />
-                </div>
-                <span>Payments Collected</span>
-                <h3>{formatCurrency(report.collected)}</h3>
-                <small>{selectedMonthLabel}</small>
-              </div>
-
-              <div className="report-stat-card">
-                <div className="report-stat-icon blue">
-                  <Users size={21} />
-                </div>
-                <span>Customers</span>
-                <h3>{report.customerCount}</h3>
-                <small>With orders in {selectedMonthLabel}</small>
-              </div>
-
-              <div className="report-stat-card">
-                <div className="report-stat-icon orange">
-                  <TrendingUp size={21} />
-                </div>
-                <span>Total Unpaid</span>
-                <h3>{formatCurrency(report.totalUnpaid)}</h3>
-                <small>Unpaid balance for {selectedMonthLabel}</small>
-              </div>
-            </div>
-
             <div className="reports-grid">
               <section className="reports-panel">
                 <div className="reports-panel-heading">
@@ -733,7 +696,6 @@ function Dashboard() {
 
       <footer className="dashboard-footer">
         <span>Tailor Desk © {new Date().getFullYear()}</span>
-        <span>Offline-first tailoring management</span>
       </footer>
     </>
   );
